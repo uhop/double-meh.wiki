@@ -65,7 +65,7 @@ setInterval(() => io.cache.sweep(), 60 * 1000);
 
 ## See also
 
-- [[Basics|Cookbook:-Basics]]
-- [[Deduping & prefetch|Cookbook:-Deduping-and-prefetch]]
-- [[Requests & responses|Cookbook:-Requests-and-responses]]
-- [[Retries|Cookbook:-Retries]]
+- [Basics](Cookbook-Basics)
+- [Deduping & prefetch](Cookbook-Deduping-and-Prefetch)
+- [Requests & responses](Cookbook-Requests-and-Responses)
+- [Retries](Cookbook-Retries)

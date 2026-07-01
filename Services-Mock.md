@@ -84,8 +84,8 @@ The handler is a plain function of `(request, ctx)`, so it can branch on method,
 
 ## See also
 
-- [[Core API|io]]
-- [[Cache|services-cache]]
-- [[Track|services-track]]
-- [[Retry|services-retry]]
-- [[Streaming|Concepts:-Streaming]]
+- [Core API](Core-API)
+- [Cache](Services-Cache)
+- [Track](Services-Track)
+- [Retry](Services-Retry)
+- [Streaming](Concepts-Streaming)

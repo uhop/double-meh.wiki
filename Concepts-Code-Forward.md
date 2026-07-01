@@ -34,8 +34,8 @@ three arrays:
 ## Post-load: the drain
 
 When `double-meh` loads it drains the queue — `setup` callbacks run with `io`, `inFlight` keys are
-registered on [[track|services-track]], and each `arrived` `[target, response]` pair is adopted (into
-`track` for in-flight sharing and into [[cache|services-cache]] for durability). Your normal call then
+registered on [track](Services-Track), and each `arrived` `[target, response]` pair is adopted (into
+`track` for in-flight sharing and into [cache](Services-Cache) for durability). Your normal call then
 resolves from the early fetch instead of hitting the network again:
 
 ```js
@@ -49,8 +49,8 @@ After draining, `__doubleMeh` **becomes the live `io` handle** (`Object.assign(d
 
 ## The `ready` event
 
-Installation fires a one-time [[event|events]]: `io.on('ready', () => …)`.
+Installation fires a one-time [event](Events): `io.on('ready', () => …)`.
 
 ## See also
 
-- [[track|services-track]] · [[cache|services-cache]] · [[events|events]] · [[Core API|io]]
+- [track](Services-Track) · [cache](Services-Cache) · [events](Events) · [Core API](Core-API)

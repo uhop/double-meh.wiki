@@ -6,14 +6,14 @@ whole point of the library is to make that setup cheap so calls stay trivial.
 ## The request lifecycle
 
 1. **Normalize** — merge `url` / `data` / `options` into one options object.
-2. **Prepare** — build the URL ([[keys & URLs|key]]), headers, and body (`encodeBody`).
+2. **Prepare** — build the URL ([keys & URLs](Keys-and-URLs)), headers, and body (`encodeBody`).
 3. **Request inspectors** — `io.inspect.request(fn)` may rewrite the prepared request.
 4. **Key** — the canonical request key (`io.makeKey`) for dedup / cache lookups.
 5. **Services onion** — each attached service (by priority) may short-circuit (cache hit, mock,
    in-flight track) or pass through, wrapping the transport.
-6. **Transport** — `fetch` by default ([[fetch transport|transports-fetch]]).
+6. **Transport** — `fetch` by default ([fetch transport](Transports-Fetch)).
 7. **Decode** — parse the body by content-type, or hand back the raw stream for `{stream: true}`.
-8. **Envelope** — build the [[response envelope|Concepts:-Response-envelope]]; run **response
+8. **Envelope** — build the [response envelope](Concepts-Response-Envelope); run **response
    inspectors** (`io.inspect.response(fn)`); throw `BadStatus` on a non-2xx (unless
    `ignoreBadStatus`).
 
@@ -31,9 +31,9 @@ Everything extensible threads through this one flow:
 | Transport | `io.registerTransport(name, fn)` | 6 — swap the network layer |
 
 Services carry a `priority` (lower runs outermost) and a per-request `optIn` flag, so
-[[cache|services-cache]], [[track|services-track]], [[retry|services-retry]], and
-[[mock|services-mock]] compose as one onion.
+[cache](Services-Cache), [track](Services-Track), [retry](Services-Retry), and
+[mock](Services-Mock) compose as one onion.
 
 ## See also
 
-- [[Core API|io]] · [[cache|services-cache]] · [[fetch transport|transports-fetch]] · [[Return model|Concepts:-Return-model]]
+- [Core API](Core-API) · [cache](Services-Cache) · [fetch transport](Transports-Fetch) · [Return model](Concepts-Return-Model)

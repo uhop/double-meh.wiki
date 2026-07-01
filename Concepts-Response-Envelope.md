@@ -70,7 +70,7 @@ Pass `ignoreBadStatus: true` to receive the envelope instead of a throw on non-2
 
 ## See also
 
-- [[Core API|io]]
-- [[The fetch transport|transports-fetch]]
-- [[Requests & options|Requests-and-Options]]
-- [[Request keys & URLs|key]]
+- [Core API](Core-API)
+- [The fetch transport](Transports-Fetch)
+- [Requests & options](Requests-and-Options)
+- [Request keys & URLs](Keys-and-URLs)

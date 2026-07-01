@@ -2,40 +2,40 @@
 
 **Guides**
 
-- [[Home]]
-- [[Getting started|Getting-Started]]
-- [[Core API|io]]
-- [[Requests & options|Requests-and-Options]]
+- [Home](Home)
+- [Getting started](Getting-Started)
+- [Core API](Core-API)
+- [Requests & options](Requests-and-Options)
 
 **Concepts**
 
-- [[Return model|Concepts:-Return-model]]
-- [[The pipeline|Concepts:-The-pipeline]]
-- [[Streaming|Concepts:-Streaming]]
-- [[Response envelope|Concepts:-Response-envelope]]
-- [[Code‐forward|Concepts:-Code‐forward]]
+- [Return model](Concepts-Return-Model)
+- [The pipeline](Concepts-The-Pipeline)
+- [Streaming](Concepts-Streaming)
+- [Response envelope](Concepts-Response-Envelope)
+- [Code‐forward](Concepts-Code-Forward)
 
 **Services**
 
-- [[cache|services-cache]]
-- [[track|services-track]]
-- [[retry|services-retry]]
-- [[mock|services-mock]]
+- [cache](Services-Cache)
+- [track](Services-Track)
+- [retry](Services-Retry)
+- [mock](Services-Mock)
 
 **Modules**
 
-- [[fetch transport|transports-fetch]]
-- [[keys & URLs|key]]
-- [[events|events]]
-- [[helpers|helpers]]
+- [fetch transport](Transports-Fetch)
+- [keys & URLs](Keys-and-URLs)
+- [events](Events)
+- [helpers](Helpers)
 
 **Cookbook**
 
-- [[Basics|Cookbook:-Basics]]
-- [[Requests & responses|Cookbook:-Requests-and-responses]]
-- [[Caching|Cookbook:-Caching]]
-- [[Deduping & prefetch|Cookbook:-Deduping-and-prefetch]]
-- [[Retries|Cookbook:-Retries]]
-- [[Mocking|Cookbook:-Mocking]]
-- [[Streaming pipelines|Cookbook:-Streaming-pipelines]]
-- [[Conditional writes|Cookbook:-Conditional-writes]]
+- [Basics](Cookbook-Basics)
+- [Requests & responses](Cookbook-Requests-and-Responses)
+- [Caching](Cookbook-Caching)
+- [Deduping & prefetch](Cookbook-Deduping-and-Prefetch)
+- [Retries](Cookbook-Retries)
+- [Mocking](Cookbook-Mocking)
+- [Streaming pipelines](Cookbook-Streaming-Pipelines)
+- [Conditional writes](Cookbook-Conditional-Writes)

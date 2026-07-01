@@ -73,8 +73,8 @@ io.retry.detach();
 
 ## See also
 
-- [[Core API|io]]
-- [[Cache|services-cache]]
-- [[Track|services-track]]
-- [[Mock|services-mock]]
-- [[Streaming|Concepts:-Streaming]]
+- [Core API](Core-API)
+- [Cache](Services-Cache)
+- [Track](Services-Track)
+- [Mock](Services-Mock)
+- [Streaming](Concepts-Streaming)

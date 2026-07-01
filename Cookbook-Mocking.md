@@ -94,7 +94,7 @@ Unmatched requests fall through to the real transport, so you can mock just one 
 
 ## See also
 
-- [[Basics|Cookbook:-Basics]]
-- [[Retries|Cookbook:-Retries]]
-- [[Caching|Cookbook:-Caching]]
-- [[The fetch transport|transports-fetch]]
+- [Basics](Cookbook-Basics)
+- [Retries](Cookbook-Retries)
+- [Caching](Cookbook-Caching)
+- [The fetch transport](Transports-Fetch)

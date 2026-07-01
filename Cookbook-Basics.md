@@ -113,8 +113,8 @@ const [user, orders, prefs] = await Promise.all([
 
 ## See also
 
-- [[Requests & responses|Cookbook:-Requests-and-responses]]
-- [[Caching|Cookbook:-Caching]]
-- [[Deduping & prefetch|Cookbook:-Deduping-and-prefetch]]
-- [[Mocking|Cookbook:-Mocking]]
-- [[The fetch transport|transports-fetch]]
+- [Requests & responses](Cookbook-Requests-and-Responses)
+- [Caching](Cookbook-Caching)
+- [Deduping & prefetch](Cookbook-Deduping-and-Prefetch)
+- [Mocking](Cookbook-Mocking)
+- [The fetch transport](Transports-Fetch)

@@ -6,7 +6,7 @@ never the return _type_. You always know a call's shape from its name.
 | Call | Returns |
 | --- | --- |
 | `io.get(url)` (any bare verb) | the parsed **data** |
-| `io.full.get(url)` | the full [[response envelope|Concepts:-Response-envelope]] |
+| `io.full.get(url)` | the full [response envelope](Concepts-Response-Envelope) |
 | `io.stream.get(url)` | a Web `ReadableStream` (GET-only) |
 | `ios.put(url, opts)` | a streaming `{readable, writable, response}` duplex |
 | `io.head(url)` / `io.options(url)` | derived metadata (no body) |
@@ -22,7 +22,7 @@ truth instead:
   envelope's `.data`: `io.get(url)` ≡ `(await io.full.get(url)).data`.
 - `io.stream.get(url)` — when you want the raw body stream.
 - `ios.put/post/patch(...)` — when you are streaming a request body — see
-  [[Streaming|Concepts:-Streaming]].
+  [Streaming](Concepts-Streaming).
 
 `io.full` and `io.stream` are **modifier namespaces** that carry the same verbs and only change the
 shape; `ios` is a sibling callable for the request/response duplex.
@@ -35,4 +35,4 @@ envelope, so the flag only adds work — and never on bare `io.get`, where it wo
 
 ## See also
 
-- [[Core API|io]] · [[Response envelope|Concepts:-Response-envelope]] · [[Streaming|Concepts:-Streaming]]
+- [Core API](Core-API) · [Response envelope](Concepts-Response-Envelope) · [Streaming](Concepts-Streaming)

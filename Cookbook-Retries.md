@@ -68,7 +68,7 @@ Note: a request whose body is a `ReadableStream` is never retried — the stream
 
 ## See also
 
-- [[Basics|Cookbook:-Basics]]
-- [[Mocking|Cookbook:-Mocking]]
-- [[Requests & responses|Cookbook:-Requests-and-responses]]
-- [[Deduping & prefetch|Cookbook:-Deduping-and-prefetch]]
+- [Basics](Cookbook-Basics)
+- [Mocking](Cookbook-Mocking)
+- [Requests & responses](Cookbook-Requests-and-Responses)
+- [Deduping & prefetch](Cookbook-Deduping-and-Prefetch)

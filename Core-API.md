@@ -22,16 +22,16 @@ on `io` and as named ESM exports. Exotic verbs via `io.makeVerb('REPORT')`.
   exclude `url`.
 
 For reads, `null`/`undefined` `data` → no query. For writes, `undefined` → no body, but **`null` is a
-valid JSON-`null` body**. See [[Requests & options|Requests-and-Options]].
+valid JSON-`null` body**. See [Requests & options](Requests-and-Options).
 
 ## Return model — the method declares the shape
 
 | Call | Returns |
 | --- | --- |
 | `io.get(url)` (any bare verb) | the parsed **data** |
-| `io.full.get(url)` | the full [[envelope|Concepts:-Response-envelope]] `{data, status, ok, headers, response, …}` |
-| `io.stream.get(url)` | a Web `ReadableStream` (GET-only) — see [[Streaming|Concepts:-Streaming]] |
-| `ios.put(url, opts)` | a streaming `{readable, writable, response}` [[duplex|Concepts:-Streaming]] |
+| `io.full.get(url)` | the full [envelope](Concepts-Response-Envelope) `{data, status, ok, headers, response, …}` |
+| `io.stream.get(url)` | a Web `ReadableStream` (GET-only) — see [Streaming](Concepts-Streaming) |
+| `ios.put(url, opts)` | a streaming `{readable, writable, response}` [duplex](Concepts-Streaming) |
 | `io.head(url)` / `io.options(url)` | derived metadata (no body) |
 
 The bare verb _is_ the envelope's `.data`: `io.get(url)` ≡ `(await io.full.get(url)).data`. Options
@@ -53,23 +53,23 @@ await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 
 `io` carries the services and the registration seams:
 
-- **Services:** [[cache|services-cache]], [[track|services-track]], [[retry|services-retry]],
-  [[mock|services-mock]] — each with `.attach()` / `.detach()` and per-request opt-in flags.
+- **Services:** [cache](Services-Cache), [track](Services-Track), [retry](Services-Retry),
+  [mock](Services-Mock) — each with `.attach()` / `.detach()` and per-request opt-in flags.
 - **Inspectors:** `io.inspect.request(fn)` and `io.inspect.response(fn)` rewrite requests / envelopes
-  (see [[Cookbook: requests & responses|Cookbook:-Requests-and-responses]]).
+  (see [Cookbook: requests & responses](Cookbook-Requests-and-Responses)).
 - **Processors:** `io.registerData(processor)` (encode request bodies by type),
   `io.registerMime(processor)` (decode responses by content-type).
 - **Transports:** `io.registerTransport(name, fn)`, `io.defaultTransport` — see
-  [[fetch transport|transports-fetch]].
+  [fetch transport](Transports-Fetch).
 - **MIME registry:** `io.mimeTypes` — the mutable alias table behind the `as` option.
 
 ## Low-level helpers
 
 `io.run(options)` / `io.request(options)` (the raw pipeline, returns the envelope),
 `io.toEnvelope(response, options)` (wrap a `Response` you already have),
-`io.makeKey(options)` / `io.buildUrl(options)` (see [[keys & URLs|key]]), `io.makeVerb(method)`.
+`io.makeKey(options)` / `io.buildUrl(options)` (see [keys & URLs](Keys-and-URLs)), `io.makeVerb(method)`.
 
 ## See also
 
-- [[Requests & options|Requests-and-Options]] · [[Response envelope|Concepts:-Response-envelope]] · [[Streaming|Concepts:-Streaming]]
-- [[Getting started|Getting-Started]]
+- [Requests & options](Requests-and-Options) · [Response envelope](Concepts-Response-Envelope) · [Streaming](Concepts-Streaming)
+- [Getting started](Getting-Started)
