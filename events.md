@@ -68,5 +68,5 @@ io.emit('auth:expired');
 ## See also
 
 - [Core API](Core-API)
-- [Helpers](Helpers)
-- [Code forwarding](Concepts-Code-Forward)
+- [Helpers](helpers)
+- [Code forwarding](Concepts%3A-code-forward)

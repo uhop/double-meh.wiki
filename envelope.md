@@ -71,6 +71,6 @@ Pass `ignoreBadStatus: true` to receive the envelope instead of a throw on non-2
 ## See also
 
 - [Core API](Core-API)
-- [The fetch transport](Transports-Fetch)
-- [Requests & options](Requests-and-Options)
-- [Request keys & URLs](Keys-and-URLs)
+- [The fetch transport](transports-fetch)
+- [Requests & options](Requests-and-options)
+- [Request keys & URLs](key)

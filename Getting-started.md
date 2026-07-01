@@ -44,7 +44,7 @@ await io.stream.get(url);       // → a Web ReadableStream (the raw body)
 ios.put(url, {as: 'ndjson'});  // → a streaming {readable, writable, response} duplex
 ```
 
-See [Core API](Core-API) for the full return model and [Streaming](Concepts-Streaming) for the last two.
+See [Core API](Core-API) for the full return model and [Streaming](Concepts%3A-streaming) for the last two.
 
 ## Reads and writes
 
@@ -58,7 +58,7 @@ await io.put('/things/7', updated, {ifMatch: etag});  // conditional write
 
 ## Errors
 
-A non-2xx response **throws**, and the error carries the same [envelope](Concepts-Response-Envelope) shape:
+A non-2xx response **throws**, and the error carries the same [envelope](envelope) shape:
 
 ```js
 try {
@@ -72,5 +72,5 @@ try {
 
 ## Next
 
-- [Core API](Core-API) · [Requests & options](Requests-and-Options) · [Streaming](Concepts-Streaming)
-- Recipes: [Basics](Cookbook-Basics) and the rest of the [cookbook](Cookbook-Basics) (sidebar).
+- [Core API](Core-API) · [Requests & options](Requests-and-options) · [Streaming](Concepts%3A-streaming)
+- Recipes: [Basics](Cookbook%3A-basics) and the rest of the [cookbook](Cookbook%3A-basics) (sidebar).

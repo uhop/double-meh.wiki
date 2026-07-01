@@ -1,7 +1,7 @@
 # Cookbook: conditional writes & idempotency
 
 `double-meh` lowers REST-correctness intents to the right headers. Background:
-[Requests & options](Requests-and-Options), [Response envelope](Concepts-Response-Envelope).
+[Requests & options](Requests-and-options), [Response envelope](envelope).
 
 ## Optimistic concurrency (`If-Match`)
 
@@ -22,7 +22,7 @@ await io.update('/things/7', thing => ({...thing, views: thing.views + 1}));
 ```
 
 Your function may be async and may return `undefined` to mean "no change" (a no-op that resolves to
-the current data). See [helpers](Helpers).
+the current data). See [helpers](helpers).
 
 ## Create-only (`If-None-Match: *`)
 
@@ -35,7 +35,7 @@ await io.put('/things/7', thing, {ifNoneMatch: '*'});
 ## Idempotent POST
 
 A bare `POST` is not auto-retried (it is not safe to replay). Add an idempotency key and the same key
-is reused across [retries](Services-Retry), so the server can dedupe:
+is reused across [retries](services-retry), so the server can dedupe:
 
 ```js
 await io.post('/payments', payment, {idempotencyKey: true, retry: true});
@@ -46,7 +46,7 @@ Pass a string to supply your own key.
 
 ## Cache revalidation (`If-None-Match: <etag>`)
 
-A conditional GET returns `304 Not Modified` and [cache](Services-Cache) serves the stored body:
+A conditional GET returns `304 Not Modified` and [cache](services-cache) serves the stored body:
 
 ```js
 await io.get('/things/7', null, {ifNoneMatch: etag});
@@ -54,4 +54,4 @@ await io.get('/things/7', null, {ifNoneMatch: etag});
 
 ## See also
 
-- [helpers](Helpers) · [retry](Services-Retry) · [cache](Services-Cache) · [Response envelope](Concepts-Response-Envelope)
+- [helpers](helpers) · [retry](services-retry) · [cache](services-cache) · [Response envelope](envelope)

@@ -47,6 +47,6 @@ await io.update('/api/doc/42', doc =>
 ## See also
 
 - [Core API](Core-API)
-- [Envelope](Concepts-Response-Envelope)
-- [Cache](Services-Cache)
-- [Events](Events)
+- [Envelope](envelope)
+- [Cache](services-cache)
+- [Events](events)

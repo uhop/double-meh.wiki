@@ -1,41 +1,45 @@
+<!-- markdownlint-disable first-line-heading -->
+
+&#128269; [Search the wiki](Home#search)
+
 ### double-meh
 
 **Guides**
 
 - [Home](Home)
-- [Getting started](Getting-Started)
+- [Getting started](Getting-started)
 - [Core API](Core-API)
-- [Requests & options](Requests-and-Options)
+- [Requests & options](Requests-and-options)
 
 **Concepts**
 
-- [Return model](Concepts-Return-Model)
-- [The pipeline](Concepts-The-Pipeline)
-- [Streaming](Concepts-Streaming)
-- [Response envelope](Concepts-Response-Envelope)
-- [Code‐forward](Concepts-Code-Forward)
+- [Return model](Concepts%3A-return-model)
+- [The pipeline](Concepts%3A-the-pipeline)
+- [Streaming](Concepts%3A-streaming)
+- [Response envelope](envelope)
+- [Code‐forward](Concepts%3A-code-forward)
 
 **Services**
 
-- [cache](Services-Cache)
-- [track](Services-Track)
-- [retry](Services-Retry)
-- [mock](Services-Mock)
+- [cache](services-cache)
+- [track](services-track)
+- [retry](services-retry)
+- [mock](services-mock)
 
 **Modules**
 
-- [fetch transport](Transports-Fetch)
-- [keys & URLs](Keys-and-URLs)
-- [events](Events)
-- [helpers](Helpers)
+- [fetch transport](transports-fetch)
+- [keys & URLs](key)
+- [events](events)
+- [helpers](helpers)
 
 **Cookbook**
 
-- [Basics](Cookbook-Basics)
-- [Requests & responses](Cookbook-Requests-and-Responses)
-- [Caching](Cookbook-Caching)
-- [Deduping & prefetch](Cookbook-Deduping-and-Prefetch)
-- [Retries](Cookbook-Retries)
-- [Mocking](Cookbook-Mocking)
-- [Streaming pipelines](Cookbook-Streaming-Pipelines)
-- [Conditional writes](Cookbook-Conditional-Writes)
+- [Basics](Cookbook%3A-basics)
+- [Requests & responses](Cookbook%3A-requests-and-responses)
+- [Caching](Cookbook%3A-caching)
+- [Deduping & prefetch](Cookbook%3A-deduping-and-prefetch)
+- [Retries](Cookbook%3A-retries)
+- [Mocking](Cookbook%3A-mocking)
+- [Streaming pipelines](Cookbook%3A-streaming-pipelines)
+- [Conditional writes](Cookbook%3A-conditional-writes)

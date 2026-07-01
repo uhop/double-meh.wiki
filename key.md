@@ -74,6 +74,6 @@ io.buildUrl({
 ## See also
 
 - [Core API](Core-API)
-- [Requests & options](Requests-and-Options)
-- [Response envelope](Concepts-Response-Envelope)
-- [The fetch transport](Transports-Fetch)
+- [Requests & options](Requests-and-options)
+- [Response envelope](envelope)
+- [The fetch transport](transports-fetch)

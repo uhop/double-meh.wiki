@@ -12,28 +12,32 @@ const person = await io.get('https://api.example.com/people/42');
 
 The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 
+## Search
+
+&#128269; **[Search this wiki](https://uhop.github.io/wiki-search/app/?wiki=uhop/double-meh)** &mdash; ranked, deep-linked search via [wiki-search](https://github.com/uhop/wiki-search); [install the bookmarklet](https://uhop.github.io/wiki-search/) to search in place. Fallback: [GitHub wiki search](https://github.com/search?q=repo%3Auhop%2Fdouble-meh&type=wikis).
+
 ## Highlights
 
 - **The method declares the return shape.** `io.get(url)` → parsed data; `io.full.get(url)` → the
-  full [response envelope](Concepts-Response-Envelope); `io.stream.get(url)` → a `ReadableStream`. Options tune
+  full [response envelope](envelope); `io.stream.get(url)` → a `ReadableStream`. Options tune
   _behavior_, never the return type.
 - **One envelope contract** — returned by `io.full.*` and carried by a thrown `BadStatus`
   (`error.status`, `error.data`).
-- **Composable services** — [cache](Services-Cache), [track](Services-Track) (dedup + prefetch),
-  [retry](Services-Retry) (verb-aware), [mock](Services-Mock) — in a priority onion.
+- **Composable services** — [cache](services-cache), [track](services-track) (dedup + prefetch),
+  [retry](services-retry) (verb-aware), [mock](services-mock) — in a priority onion.
 - **Web-native streaming** — `io.stream` for streamed responses and the `ios` request/response
-  [duplex](Concepts-Streaming) that drops straight into a `stream-chain` pipeline.
+  [duplex](Concepts%3A-streaming) that drops straight into a `stream-chain` pipeline.
 - **REST-correctness built in** — conditional writes, idempotency keys, `problem+json`, content
   negotiation, query builders.
 - **Zero dependencies. ESM. Browser · Node · Bun · Deno.**
 
 ## Start here
 
-- [Getting started](Getting-Started) — install and your first requests.
+- [Getting started](Getting-started) — install and your first requests.
 - [Core API](Core-API) — verbs, the callable `io`, `io.full`, `io.stream`, the return model.
-- [Requests & options](Requests-and-Options) — the full option reference.
-- [Streaming](Concepts-Streaming) — `stream`, `io.stream`, and the `ios` duplex.
-- **Cookbooks** — practical recipes; see the sidebar (start with [Basics](Cookbook-Basics)).
+- [Requests & options](Requests-and-options) — the full option reference.
+- [Streaming](Concepts%3A-streaming) — `stream`, `io.stream`, and the `ios` duplex.
+- **Cookbooks** — practical recipes; see the sidebar (start with [Basics](Cookbook%3A-basics)).
 
 Migrating from `heya/io` / `heya/io-node`? The feature parity map lives in the repo at
 `dev-docs/heya-io-parity.md`.

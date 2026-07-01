@@ -31,14 +31,14 @@ const rows = await io.stream.get(url, {page: 2}); // query still composes
 
 `io.stream` is a return-shape namespace alongside `io.full`. It is **GET-only**: HEAD/OPTIONS/DELETE
 have no body to stream, and write verbs take the body positionally, so `io.post(url, data, {stream:
-true})` already streams the response with no placeholder. [track](Services-Track) and
-[cache](Services-Cache) stand down for streamed responses (a stream is single-consumer).
+true})` already streams the response with no placeholder. [track](services-track) and
+[cache](services-cache) stand down for streamed responses (a stream is single-consumer).
 
 ## Request streaming
 
 Pass a Web `ReadableStream` (or `Blob` / `File` / `FormData`) as the body and it streams up — the
-[fetch transport](Transports-Fetch) sets `duplex: 'half'` automatically, and
-[retry](Services-Retry) stands down (a stream cannot be replayed):
+[fetch transport](transports-fetch) sets `duplex: 'half'` automatically, and
+[retry](services-retry) stands down (a stream cannot be replayed):
 
 ```js
 await io.put(url, fileStream, {as: 'octet'}); // Content-Type application/octet-stream
@@ -46,7 +46,7 @@ await io.put(url, fileStream, {as: 'octet'}); // Content-Type application/octet-
 
 A streamed body carries no inherent Content-Type (unlike a `Blob`), so set one — the terse way is the
 `as` shorthand (`{as: 'ndjson'}`, or a full type `{as: 'application/x-ndjson'}`). See
-[Requests & options](Requests-and-Options).
+[Requests & options](Requests-and-options).
 
 ## `ios` — the request/response duplex
 
@@ -97,8 +97,8 @@ const pipe = chain([
 ]);
 ```
 
-More recipes: [Cookbook: streaming pipelines](Cookbook-Streaming-Pipelines).
+More recipes: [Cookbook: streaming pipelines](Cookbook%3A-streaming-pipelines).
 
 ## See also
 
-- [Core API](Core-API) · [Requests & options](Requests-and-Options) · [fetch transport](Transports-Fetch)
+- [Core API](Core-API) · [Requests & options](Requests-and-options) · [fetch transport](transports-fetch)

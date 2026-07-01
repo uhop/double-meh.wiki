@@ -98,7 +98,7 @@ const user = await request(() => io.get('@api/users/1'));
 
 ## See also
 
-- [Basics](Cookbook-Basics)
-- [Caching](Cookbook-Caching)
-- [Retries](Cookbook-Retries)
-- [The fetch transport](Transports-Fetch)
+- [Basics](Cookbook%3A-basics)
+- [Caching](Cookbook%3A-caching)
+- [Retries](Cookbook%3A-retries)
+- [The fetch transport](transports-fetch)

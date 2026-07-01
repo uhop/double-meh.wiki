@@ -59,7 +59,7 @@ If the cache is active and the request is a cacheable GET, `adopt` also populate
 
 ## See also
 
-- [Basics](Cookbook-Basics)
-- [Caching](Cookbook-Caching)
-- [Retries](Cookbook-Retries)
-- [Requests & responses](Cookbook-Requests-and-Responses)
+- [Basics](Cookbook%3A-basics)
+- [Caching](Cookbook%3A-caching)
+- [Retries](Cookbook%3A-retries)
+- [Requests & responses](Cookbook%3A-requests-and-responses)

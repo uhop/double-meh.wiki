@@ -77,6 +77,6 @@ If `options.transport` names no registered transport, `io.defaultTransport` (the
 ## See also
 
 - [Core API](Core-API)
-- [Requests & options](Requests-and-Options)
-- [Response envelope](Concepts-Response-Envelope)
-- [Request keys & URLs](Keys-and-URLs)
+- [Requests & options](Requests-and-options)
+- [Response envelope](envelope)
+- [Request keys & URLs](key)

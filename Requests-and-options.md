@@ -28,7 +28,7 @@ await io.put(url, feature, {as: 'geojson'});
 | `query` | explicit query bag (use when the 2nd arg is a body, e.g. a POST with query params). |
 | `fields`, `sort`, `expand` | `string[]` → comma-joined query params (`?fields=a,b`). |
 
-See [keys & URLs](Keys-and-URLs) for URL building.
+See [keys & URLs](key) for URL building.
 
 ## Conditional writes & idempotency
 
@@ -39,13 +39,13 @@ See [keys & URLs](Keys-and-URLs) for URL building.
 | `idempotencyKey` | `true` → a generated UUID (stable across retries), or a string you supply → `Idempotency-Key` header. |
 | `withEtag` | on `io.full.get`, hoist the response ETag onto the envelope. |
 
-For read-modify-write with automatic 412 conflict-retry, use [io.update](Helpers).
+For read-modify-write with automatic 412 conflict-retry, use [io.update](helpers).
 
 ## Response
 
 | Option | Meaning |
 | --- | --- |
-| `stream` | `true` → the bare body is the raw `ReadableStream` (see [Streaming](Concepts-Streaming)). |
+| `stream` | `true` → the bare body is the raw `ReadableStream` (see [Streaming](Concepts%3A-streaming)). |
 | `accept` | the `Accept` header (defaults to `application/json`). |
 | `ignoreBadStatus` | do not throw on a non-2xx; the envelope is returned as-is. |
 
@@ -53,10 +53,10 @@ For read-modify-write with automatic 412 conflict-retry, use [io.update](Helpers
 
 | Option | Meaning |
 | --- | --- |
-| `cache` | `true` / `{ttl}` / `false` — see [cache](Services-Cache). |
-| `track` | `true` / `false` — override dedup (default GET-only); see [track](Services-Track). |
-| `wait` | register interest without firing; a later real request resolves it (see [track](Services-Track)). |
-| `retry`, `retries`, `initDelay` | see [retry](Services-Retry). |
+| `cache` | `true` / `{ttl}` / `false` — see [cache](services-cache). |
+| `track` | `true` / `false` — override dedup (default GET-only); see [track](services-track). |
+| `wait` | register interest without firing; a later real request resolves it (see [track](services-track)). |
+| `retry`, `retries`, `initDelay` | see [retry](services-retry). |
 
 ## Transport & fetch
 
@@ -64,8 +64,8 @@ For read-modify-write with automatic 412 conflict-retry, use [io.update](Helpers
 | --- | --- |
 | `signal` | an `AbortSignal` to cancel the request. |
 | `transport` | name of a registered transport (default: `fetch`). |
-| `fetch` | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](Transports-Fetch). |
+| `fetch` | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](transports-fetch). |
 
 ## See also
 
-- [Core API](Core-API) · [Response envelope](Concepts-Response-Envelope) · [Streaming](Concepts-Streaming) · [keys & URLs](Keys-and-URLs)
+- [Core API](Core-API) · [Response envelope](envelope) · [Streaming](Concepts%3A-streaming) · [keys & URLs](key)

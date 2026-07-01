@@ -2,7 +2,7 @@
 
 Recipes for streaming bodies and building processing pipes with
 [`stream-chain`](https://www.npmjs.com/package/stream-chain). Import its **Web** build,
-`stream-chain/web`. Background: [Streaming](Concepts-Streaming).
+`stream-chain/web`. Background: [Streaming](Concepts%3A-streaming).
 
 ## Download a large response as a stream
 
@@ -75,4 +75,4 @@ for status/headers, or pass `{ignoreBadStatus: true}` to stream the error body t
 
 ## See also
 
-- [Streaming](Concepts-Streaming) · [Core API](Core-API) · [Requests & options](Requests-and-Options)
+- [Streaming](Concepts%3A-streaming) · [Core API](Core-API) · [Requests & options](Requests-and-options)
