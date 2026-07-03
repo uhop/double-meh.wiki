@@ -32,6 +32,8 @@
 - [fetch transport](transports-fetch)
 - [keys & URLs](key)
 - [helpers](helpers)
+- [records](records)
+- [sse](sse)
 
 **Cookbook**
 

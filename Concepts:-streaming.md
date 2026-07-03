@@ -82,13 +82,27 @@ const pipe = chain([source, transform, jsonlStringer()]);
 await io.put(url, pipe, {as: 'ndjson'}); // or io.put(url, pipe.readable, …)
 ```
 
+## Records and events — the framed layer
+
+Byte streams are the floor; two helpers consume **framed** streams directly:
+
+- [`io.records.get/post`](records) — a lazy async iterable of parsed JSONL / `json-seq` records
+  (`for await (const record of io.records.get(url))`).
+- [`io.sse`](sse) — Server-Sent Events with EventSource-style reconnects, riding the pipeline
+  (auth headers, POST, inspectors on every reconnect).
+
+They cover _consuming simply_. Record **processing pipelines** and the **encode/upload** side are
+`stream-chain`'s job (below) — double-meh deliberately duplicates none of it.
+
 ## With `stream-chain`
 
-Import from `stream-chain/web` (its Web-streams build). `io.stream.get` is a pipe **source**;
-`io.stream.put` is a mid-pipe **duplex** (upload, then the server's streamed response flows on):
+Import from `stream-chain/web` (its Web-streams build) and `stream-chain/web/jsonl` (the JSONL
+factories). `io.stream.get` is a pipe **source**; `io.stream.put` is a mid-pipe **duplex** (upload,
+then the server's streamed response flows on):
 
 ```js
 import {chain} from 'stream-chain/web';
+import {jsonlParser, jsonlStringer} from 'stream-chain/web/jsonl';
 import io from 'double-meh';
 
 const pipe = chain([
@@ -104,4 +118,4 @@ More recipes: [Cookbook: streaming pipelines](Cookbook%3A-streaming-pipelines).
 
 ## See also
 
-- [Core API](Core-API) · [Requests & options](Requests-and-options) · [fetch transport](transports-fetch)
+- [records](records) · [sse](sse) · [Core API](Core-API) · [Requests & options](Requests-and-options) · [fetch transport](transports-fetch)

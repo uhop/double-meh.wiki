@@ -32,6 +32,8 @@ valid JSON-`null` body**. See [Requests & options](Requests-and-options).
 | `io.full.get(url)`                 | the full [envelope](envelope) `{data, status, ok, headers, response, …}`                              |
 | `io.stream.get(url)`               | a Web `ReadableStream` (GET-only) — see [Streaming](Concepts%3A-streaming)                            |
 | `io.stream.put(url, opts)`         | a streaming `{writable, readable, response}` [duplex](Concepts%3A-streaming) (also `.post`, `.patch`) |
+| `io.records.get(url)`              | an async iterable of parsed [records](records) (JSONL / `json-seq`; also `.post`)                     |
+| `io.sse(url)`                      | an async iterable of [Server-Sent Events](sse), with reconnect                                        |
 | `io.head(url)` / `io.options(url)` | the full envelope (metadata verbs — no body, so `data` is `undefined`)                                |
 
 The bare verb _is_ the envelope's `.data`: `io.get(url)` ≡ `(await io.full.get(url)).data`. Options

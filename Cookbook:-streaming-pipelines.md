@@ -1,5 +1,29 @@
 # Cookbook: streaming pipelines
 
+## Consume records without a pipeline
+
+When you just need the records, skip the machinery — [`io.records`](records) parses JSONL /
+`json-seq` for you:
+
+```js
+for await (const user of io.records.get('https://api.example.com/users/export')) {
+  process(user);
+}
+```
+
+## Subscribe to Server-Sent Events
+
+[`io.sse`](sse) is the push counterpart — parsed events, automatic reconnects, `Last-Event-ID`:
+
+```js
+for await (const event of io.sse('https://api.example.com/notifications')) {
+  handle(JSON.parse(event.data));
+}
+```
+
+Everything below is the `stream-chain` layer — byte streams in and out of `io.stream`, with real
+pipeline processing in between.
+
 Recipes for streaming bodies and building processing pipes with
 [`stream-chain`](https://www.npmjs.com/package/stream-chain). Import its **Web** build,
 `stream-chain/web`. Background: [Streaming](Concepts%3A-streaming).
@@ -40,6 +64,7 @@ Build the pipe, then hand it to `io.put` — a chain (`{readable}`) works as the
 
 ```js
 import {chain} from 'stream-chain/web';
+import {jsonlParser, jsonlStringer} from 'stream-chain/web/jsonl';
 
 const pipe = chain([
   await io.stream.get(inputUrl),
@@ -59,6 +84,7 @@ upload and streams a response back that you keep processing. It returns a duplex
 
 ```js
 import {chain} from 'stream-chain/web';
+import {jsonlParser, jsonlStringer} from 'stream-chain/web/jsonl';
 import io from 'double-meh';
 
 const pipe = chain([
@@ -77,4 +103,4 @@ reference to the duplex and await its `.response` for status/headers, or pass
 
 ## See also
 
-- [Streaming](Concepts%3A-streaming) · [Core API](Core-API) · [Requests & options](Requests-and-options)
+- [records](records) · [sse](sse) · [Streaming](Concepts%3A-streaming) · [Core API](Core-API) · [Requests & options](Requests-and-options)

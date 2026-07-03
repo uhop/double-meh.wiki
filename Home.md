@@ -36,7 +36,8 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
   priority onion.
 - **Web-native streaming** — `io.stream.get` for streamed responses and the `io.stream.put/post/patch`
   request/response [duplexes](Concepts%3A-streaming) that drop straight into a `stream-chain`
-  pipeline.
+  pipeline; parsed [record iteration](records) (JSONL / `json-seq`) and a reconnecting
+  [SSE client](sse) on top.
 - **REST-correctness built in** — conditional writes, idempotency keys, `problem+json`, content
   negotiation, query builders.
 - **Zero dependencies. ESM. Browser · Node · Bun · Deno.**
@@ -46,7 +47,8 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 - [Getting started](Getting-started) — install and your first requests.
 - [Core API](Core-API) — verbs, the callable `io`, `io.full`, `io.stream`, the return model.
 - [Requests & options](Requests-and-options) — the full option reference.
-- [Streaming](Concepts%3A-streaming) — `stream`, `io.stream.get`, and the write duplexes.
+- [Streaming](Concepts%3A-streaming) — `stream`, `io.stream.get`, the write duplexes, plus
+  [records](records) and [SSE](sse).
 - **Cookbooks** — practical recipes; see the sidebar (start with [Basics](Cookbook%3A-basics)).
 
 Migrating from `heya/io` / `heya/io-node`? The feature parity map lives in the repo at
