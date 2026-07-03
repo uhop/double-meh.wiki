@@ -828,7 +828,7 @@
       "title": "double-meh",
       "heading": "double-meh",
       "anchor": "double-meh",
-      "text": "double-meh is a modern, fetch-native, ESM HTTP I/O library for browsers and CLIs — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, encoders) so that use stays trivial: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\"."
+      "text": "[![Node.js CI][node-ci-img]][node-ci-url] [![NPM version][npm-img]][npm-url] [npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh [node-ci-img]: https://github.com/uhop/double-meh/actions/workflows/tests.yml/badge.svg [node-ci-url]: https://github.com/uhop/double-meh/actions/workflows/tests.yml double-meh is a modern, fetch-native, ESM HTTP I/O library for browsers and CLIs — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, encoders) so that use stays trivial: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\"."
     },
     {
       "id": 103,
@@ -900,7 +900,7 @@
       "title": "Requests & options",
       "heading": "Services",
       "anchor": "services",
-      "text": "Cache and track are on by default for GETs — the flags below opt out or tune them; they never apply to other verbs. Option Meaning ------- ------------------------------------------------------------------------------------------------------------------------------------------------------------ cache false opts out; {ttl} overrides io.cache.defaultTtl (5 min). GET-only, never for stream: true or bust requests — see cache. track false opts out of dedup; 'wait' registers interest without firing — a later real request resolves it (throws a TypeError on a non-GET). GET-only — track: true on a non-GET does nothing; streams are never tracked. See track. retry true (defaults) / a number (max retries) / {retries, initDelay, force, nextDelay, continueRetries} — see retry. mock false opts a request out of mocking — see mock."
+      "text": "Cache and track are on by default for GETs — the flags below opt out or tune them; they never apply to other verbs. Option Meaning ------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- cache false opts out; {ttl} overrides io.cache.defaultTtl (5 min). GET-only, never for stream: true or bust requests — see cache. track false opts out of dedup; 'wait' registers interest without firing — a later real request resolves it (throws a TypeError on a non-GET). GET-only — track: true on a non-GET does nothing; streams are never tracked. See track. retry true (defaults) / a number (max retries) / {retries, initDelay, force, nextDelay, continueRetries} — see retry. mock false opts a request out of mocking — see mock."
     },
     {
       "id": 112,
@@ -1433,10 +1433,58 @@
     {
       "id": 178,
       "page": "../blob/main/README.md",
-      "title": "README",
-      "heading": "README",
-      "anchor": "",
-      "text": "TBD"
+      "title": "double-meh",
+      "heading": "double-meh",
+      "anchor": "double-meh-",
+      "text": "[npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh double-meh is a modern, fetch-native HTTP I/O library for browsers and CLIs (Node, Bun, Deno) — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, defaults) so that use stays trivial: const person = await io.get(url). REST correctness — conditional writes, idempotency, problem+json, content negotiation — is a per-call one-liner, not a project. The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\". Why it might be for you: The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type — no resolveWithFullResponse-style flags. One envelope contract. {data, status, ok, headers, response} plus lazily-parsed validators, Link pagination, Retry-After, Server-Timing — and a thrown BadStatus carries the same shape, so error handling reads like success handling. Composable services. In-flight dedup and an app-governed cache (both on by default for GETs), verb-safety-aware retry, and a mock service that runs through the real pipeline — your tests need no server, and a mocked 503 really gets retried. Web-native streaming, both directions. Response streams, request streams, and {writable, readable, response} duplexes that drop straight into a stream-chain pipeline. Solid. Zero dependencies, ESM, bundled TypeScript typings, tested across Node, Bun, and Deno."
+    },
+    {
+      "id": 179,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "Examples",
+      "anchor": "examples",
+      "text": "The everyday path — and the envelope when you need metadata: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); // parsed data const {data, etag} = await io.full.get('https://api.example.com/people/42'); Safe writes — the library lowers intent to the correct headers and refuses unsafe retries: // conditional update: If-Match from the read above; a lost race is a 412, not a lost write await io.put('https://api.example.com/people/42', {...data, email}, {ifMatch: etag}); // or the whole read → apply → conditional PUT loop, with 412 → re-read → retry built in await io.update('https://api.example.com/people/42', person => ({...person, email})); // effectively-once POST: one Idempotency-Key minted per logical op, reused across retries await io.post('https://api.example.com/orders', order, {idempotencyKey: true, retry: true}); Failures carry the envelope — problem+json is already parsed: try { await io.get('https://api.example.com/missing'); } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data?.detail); } Stream a request body up and the response back down through one duplex: const {writable, readable, response} = io.stream.put('https://api.example.com/bulk', {as: 'jsonl'}); source.pipeTo(writable); // request streams up const envelope = await response; // status/headers arrive before the body drains"
+    },
+    {
+      "id": 180,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "The lay of the land",
+      "anchor": "the-lay-of-the-land",
+      "text": "Verbs: get, head, post, put, patch, delete (+ del/remove), options — on the callable io, mirrored under io.full (envelopes) and io.stream (streams/duplexes). A reusable options bag makes an endpoint descriptor shared across verbs. Options lower intent: ifMatch, ifNoneMatch, idempotencyKey, accept, as, decode, timeout, retry, cache, track, bust, fields/sort/expand query builders — the full reference. Services: track (dedup + adopt), cache (TTL, 304 revalidation, pattern invalidation), retry (incl. polling), mock. Scope defaults per host with predicates, or isolate consumers entirely with io.create(). Code-forward: an inline prelude fires requests before the library loads; the library adopts them seamlessly — Concepts: code-forward. Extensible everywhere: transports, request/response inspectors (URL-scoped), data & MIME processors, lifecycle events."
+    },
+    {
+      "id": 181,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "Install",
+      "anchor": "install",
+      "text": "npm i double-meh ESM-only. CJS consumers can require('double-meh') on Node ≥ 20.19 (require(esm))."
+    },
+    {
+      "id": 182,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "Documentation",
+      "anchor": "documentation",
+      "text": "The canonical documentation lives in the project wiki — guides, concepts, cookbooks, and the per-module reference, with ranked search. Migrating from heya/io / heya/io-node? double-meh is their fetch-native successor — the feature parity map is in the repo at dev-docs/heya-io-parity.md."
+    },
+    {
+      "id": 183,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "Release history",
+      "anchor": "release-history",
+      "text": "1.0.0 The initial release."
+    },
+    {
+      "id": 184,
+      "page": "../blob/main/README.md",
+      "title": "double-meh",
+      "heading": "License",
+      "anchor": "license",
+      "text": "BSD-3-Clause © Eugene Lazutkin"
     }
   ]
 }

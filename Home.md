@@ -1,5 +1,13 @@
 # double-meh
 
+[![Node.js CI][node-ci-img]][node-ci-url]
+[![NPM version][npm-img]][npm-url]
+
+[npm-img]: https://img.shields.io/npm/v/double-meh.svg
+[npm-url]: https://npmjs.org/package/double-meh
+[node-ci-img]: https://github.com/uhop/double-meh/actions/workflows/tests.yml/badge.svg
+[node-ci-url]: https://github.com/uhop/double-meh/actions/workflows/tests.yml
+
 `double-meh` is a modern, **fetch-native**, ESM HTTP I/O library for **browsers and CLIs** — a thin,
 DX-first layer over `fetch()`. Spend the effort on _setup_ (inspectors, services, encoders) so that
 _use_ stays trivial:
