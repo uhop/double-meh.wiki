@@ -21,6 +21,13 @@ await io.put('/things/7', {...data, name: 'new'}, {ifMatch: etag});
 await io.update('/things/7', thing => ({...thing, views: thing.views + 1}));
 ```
 
+If the GET returns no ETag, `io.update` throws an `IOError` — there is nothing to make the PUT
+conditional on. Pass `{force: true}` to update unconditionally anyway:
+
+```js
+await io.update('/things/7', fn, {force: true}); // no ETag → plain PUT, last write wins
+```
+
 Your function may be async and may return `undefined` to mean "no change" (a no-op that resolves to
 the current data). See [helpers](helpers).
 
@@ -46,10 +53,12 @@ Pass a string to supply your own key.
 
 ## Cache revalidation (`If-None-Match: <etag>`)
 
-A conditional GET returns `304 Not Modified` and [cache](services-cache) serves the stored body:
+The [cache](services-cache) — on by default for GETs — revalidates automatically: a stale entry is
+re-requested with `If-None-Match: <stored etag>`, and a `304 Not Modified` refreshes the entry
+(merging the fresh headers) and serves the stored body:
 
 ```js
-await io.get('/things/7', null, {ifNoneMatch: etag});
+await io.get('/things/7'); // stale entry → conditional GET; 304 → the cached body, no re-download
 ```
 
 ## See also

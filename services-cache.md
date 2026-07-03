@@ -1,23 +1,29 @@
 # Cache
 
-`io.cache` is an opt-in, application-governed response cache for GET requests. It is **not** an HTTP cache: it does not read `Cache-Control` or `max-age`. TTLs come from your call, the app decides what to store, and the app decides when to sweep.
+`io.cache` is an application-governed response cache for GET requests, attached and on by default. It is **not** an HTTP cache: it does not read `Cache-Control` or `max-age`. TTLs come from your call, the app decides what to store, and the app decides when to sweep.
 
 ```js
 import io from 'double-meh';
 
-io.cache.attach();
-const a = await io.get('https://example.com/users/42', null, {cache: true});
-const b = await io.get('https://example.com/users/42', null, {cache: true});
+const a = await io.get('https://example.com/users/42');
+const b = await io.get('https://example.com/users/42');
 // second call is served from the cache, no network request
 ```
 
-## Opting in
+## On by default, opting out
 
-Caching only happens when a request opts in with `cache`, and only for GET. Use `cache: true` for the default TTL, or `cache: {ttl}` (milliseconds) to override it. `stream: true` requests are never cached.
+GETs are cached by default; `cache: false` opts a request out. Use `cache: {ttl}` (milliseconds) to override the default TTL, or `cache: true` to force caching for a request the default predicate excludes. Hard gates apply regardless: only GET is ever cached (`cache: true` on a POST does nothing), and `stream: true` or [`bust`](key) requests are never stored.
 
 ```js
-await io.get('https://example.com/c', null, {cache: true});
+await io.get('https://example.com/c'); // cached with the default TTL
 await io.get('https://example.com/c', null, {cache: {ttl: 30_000}});
+await io.get('https://example.com/c', null, {cache: false}); // straight to the network
+```
+
+`io.cache.theDefault` — a boolean or a predicate `(options) => boolean` — decides which requests are cached when they don't say. The shipped default is `options => !options.transport`: every GET on the default transport.
+
+```js
+io.cache.theDefault = options => options.url.startsWith('https://api.example.com/');
 ```
 
 ## App-governed TTL
@@ -31,7 +37,7 @@ await io.get('https://example.com/t', null, {cache: {ttl: 0}}); // always refetc
 
 ## 304 revalidation
 
-When a stale entry carries an `ETag` or `Last-Modified`, the next read attaches `If-None-Match` / `If-Modified-Since`. A `304 Not Modified` reuses the stored body and refreshes the entry's `expiresAt` — no re-download.
+When a stale entry carries an `ETag` or `Last-Modified`, the next read attaches `If-None-Match` / `If-Modified-Since`. A `304 Not Modified` reuses the stored body, merges the 304's headers into the stored entry (all but `content-length`), and refreshes the entry's `expiresAt` — no re-download.
 
 ```js
 await io.get('https://example.com/r', null, {cache: {ttl: 0}});
@@ -51,10 +57,10 @@ Only `ok` (2xx) responses are ever stored; error responses pass straight through
 - a function `(key) => boolean`.
 
 ```js
-await io.cache.remove('https://example.com/users/42');  // exact
-await io.cache.remove('https://example.com/users/*');   // prefix
-await io.cache.remove(/\/users\//);                     // RegExp on the key
-await io.cache.remove(key => key.includes('draft'));    // predicate
+await io.cache.remove('https://example.com/users/42'); // exact
+await io.cache.remove('https://example.com/users/*'); // prefix
+await io.cache.remove(/\/users\//); // RegExp on the key
+await io.cache.remove(key => key.includes('draft')); // predicate
 ```
 
 ## Clearing and sweeping
@@ -82,20 +88,20 @@ io.cache.storage = {
 
 ## Pre-populating with `save`
 
-`io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later `cache: true` reads hit without a network call.
+`io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call.
 
 ```js
 await io.adopt('https://example.com/cf', json({from: 'prefetch'}));
-const data = await io.get('https://example.com/cf', null, {cache: true}); // no network
+const data = await io.get('https://example.com/cf'); // no network
 ```
 
 ## Attaching
 
-`io.cache.attach()` installs the service (and sets `io.cache.isActive`); `io.cache.detach()` removes it. Both return `io` for chaining.
+The main entry attaches the cache for you. `io.cache.detach()` removes the service; `io.cache.attach()` reinstalls it. Both maintain `io.cache.isActive` and return `io` for chaining.
 
 ```js
-io.cache.attach();
 io.cache.detach();
+io.cache.attach();
 ```
 
 ## See also

@@ -16,7 +16,7 @@ Registering a handler auto-attaches the service, so you rarely call `attach()` y
 
 `io.mock(matcher, handler)` accepts four matcher shapes:
 
-- an **exact** URL string,
+- an **exact** URL string — canonicalized (sorted query, dropped fragment), so query order does not matter,
 - a trailing-`*` **prefix** string,
 - a `RegExp` tested against the URL,
 - a **function** `(request, ctx) => boolean`.
@@ -25,7 +25,10 @@ Registering a handler auto-attaches the service, so you rarely call `attach()` y
 io.mock('https://example.com/exact', () => ({ok: true}));
 io.mock('https://example.com/users/*', request => ({url: request.url}));
 io.mock(/\/things\/\d+$/, () => ({matched: true}));
-io.mock(request => request.method === 'POST', () => ({posted: true}));
+io.mock(
+  request => request.method === 'POST',
+  () => ({posted: true})
+);
 ```
 
 ## Handler return values
@@ -33,8 +36,9 @@ io.mock(request => request.method === 'POST', () => ({posted: true}));
 A handler receives `(request, ctx)`. Return a `Response` to use it verbatim, or return any value to have it serialized as a `200 application/json` body.
 
 ```js
-io.mock('https://example.com/plain', () =>
-  new Response('hi', {status: 201, headers: {'content-type': 'text/plain'}})
+io.mock(
+  'https://example.com/plain',
+  () => new Response('hi', {status: 201, headers: {'content-type': 'text/plain'}})
 );
 const env = await io.full.get('https://example.com/plain');
 env.status; // 201, env.data === 'hi'
@@ -46,16 +50,22 @@ A mock sits at the transport end, so the retry and cache services wrap it. A moc
 
 ```js
 let n = 0;
-io.mock('https://example.com/flaky', () =>
-  new Response(JSON.stringify({ok: true}), {
-    status: ++n < 2 ? 503 : 200,
-    headers: {'content-type': 'application/json'}
-  })
+io.mock(
+  'https://example.com/flaky',
+  () =>
+    new Response(JSON.stringify({ok: true}), {
+      status: ++n < 2 ? 503 : 200,
+      headers: {'content-type': 'application/json'}
+    })
 );
-await io.get('https://example.com/flaky', null, {retries: 2, initDelay: 0}); // retried, then {ok: true}
+await io.get('https://example.com/flaky', null, {retry: {retries: 2, initDelay: 0}}); // retried, then {ok: true}
 ```
 
-Unmatched requests fall through to the real transport.
+Unmatched requests fall through to the real transport. A request can also opt out of mocking entirely with `mock: false` — it goes straight through even when a matcher would hit.
+
+```js
+await io.get('https://example.com/a', null, {mock: false}); // bypasses all mocks
+```
 
 ## Removing and clearing
 
@@ -63,7 +73,7 @@ Call `io.mock(matcher)` with the handler omitted to remove a single matcher. `io
 
 ```js
 io.mock('https://example.com/a'); // remove just this one
-io.mock.clear();                  // remove all + detach
+io.mock.clear(); // remove all + detach
 ```
 
 ## Server-free test harness

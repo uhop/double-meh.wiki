@@ -7,12 +7,13 @@ to Node streams with `Readable.fromWeb` / `Readable.toWeb` when you need to.
 
 Streaming has **two independent axes**:
 
-| Axis | How you turn it on |
-| --- | --- |
-| **Response** (read the body as a stream) | the `stream: true` option, or the `io.stream` namespace |
-| **Request** (send a stream as the body) | pass a `ReadableStream` / `Blob` / `File` as the body — no flag |
+| Axis                                     | How you turn it on                                              |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| **Response** (read the body as a stream) | the `stream: true` option, or the `io.stream` namespace         |
+| **Request** (send a stream as the body)  | pass a `ReadableStream` / `Blob` / `File` as the body — no flag |
 
-They compose freely: one axis each on a write = stream up **and** down (that is what `ios` gives you).
+They compose freely: one axis each on a write = stream up **and** down (that is what the `io.stream`
+write duplexes give you).
 
 ## Response streaming
 
@@ -29,10 +30,12 @@ const body = await io.stream.get(url); // ≡ io.get(url, null, {stream: true})
 const rows = await io.stream.get(url, {page: 2}); // query still composes
 ```
 
-`io.stream` is a return-shape namespace alongside `io.full`. It is **GET-only**: HEAD/OPTIONS/DELETE
-have no body to stream, and write verbs take the body positionally, so `io.post(url, data, {stream:
-true})` already streams the response with no placeholder. [track](services-track) and
-[cache](services-cache) stand down for streamed responses (a stream is single-consumer).
+`io.stream` is a return-shape namespace alongside `io.full`. `get` is its only read verb:
+HEAD/OPTIONS/DELETE have no body to stream, and write verbs take the body positionally, so
+`io.post(url, data, {stream: true})` already streams the response with no placeholder. Its write
+verbs — `io.stream.put/post/patch` — are the request/response duplexes below.
+[track](services-track) and [cache](services-cache) stand down for streamed responses (a stream is
+single-consumer).
 
 ## Request streaming
 
@@ -48,16 +51,16 @@ A streamed body carries no inherent Content-Type (unlike a `Blob`), so set one �
 `as` shorthand (`{as: 'ndjson'}`, or a full type `{as: 'application/x-ndjson'}`). See
 [Requests & options](Requests-and-options).
 
-## `ios` — the request/response duplex
+## `io.stream.put/post/patch` — the request/response duplex
 
-`ios` is request-body streaming for **writes only** — `ios.put` / `ios.post` / `ios.patch`
-`(url, options?)` and the callable `ios(options)`. It returns a Web duplex **synchronously**, so it
-drops straight into a `stream-chain` pipe as a node:
+Request-body streaming for **writes** lives on the same namespace — `io.stream.put` /
+`io.stream.post` / `io.stream.patch` `(url, options?)`. Each returns a Web duplex **synchronously**,
+so it drops straight into a `stream-chain` pipe as a node:
 
 ```js
-import {ios} from 'double-meh';
+import io from 'double-meh';
 
-const up = ios.put('https://example.com/data', {as: 'ndjson'});
+const up = io.stream.put('https://example.com/data', {as: 'ndjson'});
 // up.writable → the request body streams up (duplex:'half')
 // up.readable → the streamed response body
 // up.response → a promise for the envelope (status/headers), resolved at headers-time
@@ -66,8 +69,8 @@ const up = ios.put('https://example.com/data', {as: 'ndjson'});
 - **No `data` arg** — the body arrives through the pipe, so the 2nd positional is `options`.
 - **Non-2xx errors `up.readable`** and rejects `up.response`; pass `{ignoreBadStatus: true}` to stream
   the error-response body through instead.
-- Response streaming is intrinsic — `ios` never takes `{stream: true}`.
-- There is no read-verb `ios` (GET has no body to stream — use `io.stream.get`).
+- Response streaming is intrinsic — a duplex never takes `{stream: true}`.
+- There is no read-verb duplex (GET has no body to stream — use `io.stream.get`).
 
 ## `{readable}` body passthrough
 
@@ -82,18 +85,18 @@ await io.put(url, pipe, {as: 'ndjson'}); // or io.put(url, pipe.readable, …)
 ## With `stream-chain`
 
 Import from `stream-chain/web` (its Web-streams build). `io.stream.get` is a pipe **source**;
-`ios.put` is a mid-pipe **duplex** (upload, then the server's streamed response flows on):
+`io.stream.put` is a mid-pipe **duplex** (upload, then the server's streamed response flows on):
 
 ```js
 import {chain} from 'stream-chain/web';
-import io, {ios} from 'double-meh';
+import io from 'double-meh';
 
 const pipe = chain([
   await io.stream.get(inputUrl), // source: streamed GET
   jsonlParser(), // bytes → records
   record => ((record.ts = Date.now()), record),
   jsonlStringer(), // records → bytes
-  ios.put(outputUrl, {as: 'ndjson'}) // duplex: upload, response streams back
+  io.stream.put(outputUrl, {as: 'ndjson'}) // duplex: upload, response streams back
 ]);
 ```
 

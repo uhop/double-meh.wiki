@@ -26,7 +26,7 @@ three arrays:
 
   // 3. Queue setup to run once io is live:
   (dm.setup = dm.setup || []).push(function (io) {
-    io.cache.attach();
+    io.inspect.request(injectAuth);
   });
 </script>
 ```
@@ -35,8 +35,9 @@ three arrays:
 
 When `double-meh` loads it drains the queue — `setup` callbacks run with `io`, `inFlight` keys are
 registered on [track](services-track), and each `arrived` `[target, response]` pair is adopted (into
-`track` for in-flight sharing and into [cache](services-cache) for durability). Your normal call then
-resolves from the early fetch instead of hitting the network again:
+`track` for in-flight sharing and into [cache](services-cache) for durability — the cache is on by
+default, so a bare `io.get` reads the seeded entry with no options). Your normal call then resolves
+from the early fetch instead of hitting the network again:
 
 ```js
 import io from 'double-meh';
@@ -44,8 +45,14 @@ import io from 'double-meh';
 const me = await io.get('/api/me'); // resolves from the <head> fetch — no second request
 ```
 
-After draining, `__doubleMeh` **becomes the live `io` handle** (`Object.assign(dm, io)`), and keeps
-`dm.use(fn)`, `dm.fly(target)`, and `dm.arrived(target, response)` live so late deliveries still land.
+After draining, `__doubleMeh` **stays a small protocol marker**: exactly three functions remain
+live — `dm.use(fn)`, `dm.fly(target)`, and `dm.arrived(target, response)` — so late deliveries still
+land. It is deliberately **not** upgraded into the `io` object (a copied handle would diverge from
+the live instance the moment `io` is reconfigured); an inline script that wants the API asks for it:
+
+```js
+__doubleMeh.use(io => io.inspect.request(injectAuth));
+```
 
 ## The `ready` event
 

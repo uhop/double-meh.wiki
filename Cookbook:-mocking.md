@@ -4,7 +4,7 @@
 
 ## Mock an exact URL
 
-A string matcher matches the request URL exactly. The handler returns any value, which is serialized as a `200 application/json` response.
+A string matcher matches the request URL exactly. Exact matchers are canonicalized — the query is sorted and any fragment is dropped — so `?a=1&b=2` and `?b=2&a=1` hit the same mock. The handler returns any value, which is serialized as a `200 application/json` response.
 
 ```js
 import io from 'double-meh';
@@ -24,12 +24,12 @@ A trailing `*` matches by prefix, a `RegExp` tests the URL, and a function recei
 io.mock('https://api.example.com/users/*', request => ({url: request.url}));
 io.mock(/\/orders\/\d+$/, () => ({status: 'shipped'}));
 io.mock(
-  (request) => request.method === 'POST',
+  request => request.method === 'POST',
   () => ({ok: true})
 );
 ```
 
-Exact matches win over pattern rules; pattern rules are tried in registration order.
+Exact matches win over pattern rules; pattern rules are tried in registration order. A single request can bypass mocking entirely with `mock: false` — it goes straight to the real transport even when a rule matches.
 
 ## Return a real Response
 
@@ -43,7 +43,7 @@ io.mock(
 
 const env = await io.full.get('https://api.example.com/report.csv');
 env.status; // 200
-env.data;   // 'a,b\n1,2'
+env.data; // 'a,b\n1,2'
 ```
 
 ## Compose with retry: 503 then 200
@@ -52,14 +52,18 @@ Because the mock sits below the retry service, a handler that fails then succeed
 
 ```js
 let n = 0;
-io.mock('https://api.example.com/flaky', () =>
-  new Response(JSON.stringify({ok: true}), {
-    status: ++n < 2 ? 503 : 200,
-    headers: {'content-type': 'application/json'}
-  })
+io.mock(
+  'https://api.example.com/flaky',
+  () =>
+    new Response(JSON.stringify({ok: true}), {
+      status: ++n < 2 ? 503 : 200,
+      headers: {'content-type': 'application/json'}
+    })
 );
 
-const data = await io.get('https://api.example.com/flaky', null, {retries: 2, initDelay: 0});
+const data = await io.get('https://api.example.com/flaky', null, {
+  retry: {retries: 2, initDelay: 0}
+});
 // the 503 is retried; resolves to {ok: true}
 ```
 
@@ -76,7 +80,7 @@ const json = (data, init = {}) =>
 
 const serve = handler => io.mock(() => true, handler);
 const reset = () => {
-  io.mock.clear();  // remove all mocks and detach the service
+  io.mock.clear(); // remove all mocks and detach the service
   io.cache.clear(); // drop any cached entries
 };
 
@@ -86,7 +90,7 @@ serve(request => {
   return json({hello: 'world'});
 });
 
-await io.get('https://example.com/x');  // -> {hello: 'world'}
+await io.get('https://example.com/x'); // -> {hello: 'world'}
 reset();
 ```
 

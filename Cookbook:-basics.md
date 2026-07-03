@@ -18,9 +18,9 @@ const user = await io.get('https://api.example.com/users/1');
 `io.get`, `io.head`, `io.post`, `io.put`, `io.patch`, `io.delete` (aliases `io.del` / `io.remove`), and `io.options` are all available. The second argument is a **query** for reads (GET / HEAD / OPTIONS / DELETE) and a **body** for writes (POST / PUT / PATCH).
 
 ```js
-await io.get('https://api.example.com/users/1');       // read
+await io.get('https://api.example.com/users/1'); // read
 await io.post('https://api.example.com/users', {name}); // write
-await io.delete('https://api.example.com/users/1');     // read-shaped verb
+await io.delete('https://api.example.com/users/1'); // read-shaped verb
 ```
 
 `io.head` and `io.options` resolve to the full envelope (there is no body to unwrap); the rest resolve to the parsed `data`.
@@ -69,16 +69,16 @@ await io.put('https://api.example.com/docs/1', blob);
 
 ```js
 const env = await io.full.post('https://api.example.com/things', {name: 'Bob'});
-env.status;   // 201
-env.data;     // parsed body
+env.status; // 201
+env.data; // parsed body
 env.location; // absolute URL, resolved from the Location header
-env.etag;     // '"v1"', if the server sent one
-env.headers;  // a plain header dictionary
+env.etag; // '"v1"', if the server sent one
+env.headers; // a plain header dictionary
 ```
 
 ## Handle errors
 
-A non-2xx response throws `io.BadStatus`, which carries the parsed error body on `.data` and the code on `.status`. A network-level failure throws `io.FailedIO` (its subclass `io.TimedOut` marks a timeout). Because `BadStatus` extends `FailedIO`, test for it first.
+A non-2xx response throws `io.BadStatus`, which carries the parsed error body on `.data` and the code on `.status`. A network-level failure throws `io.FailedIO` (its subclass `io.TimedOut` marks a timeout). Both extend the common base `io.IOError`, but neither extends the other, so the two `instanceof` branches are independent. A user abort passes through as the platform `AbortError` — never wrapped.
 
 ```js
 try {

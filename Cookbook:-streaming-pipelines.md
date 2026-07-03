@@ -51,27 +51,29 @@ const pipe = chain([
 const {etag} = await io.full.put(outputUrl, pipe, {as: 'ndjson'});
 ```
 
-## Server-processing round-trip (mid-pipe `ios`)
+## Server-processing round-trip (mid-pipe `io.stream.put`)
 
-Use `ios.put` **inside** the chain when the server transforms your upload and streams a response
-back that you keep processing. It is a duplex: writable = request up, readable = response down.
+Use `io.stream.put` (or `.post` / `.patch`) **inside** the chain when the server transforms your
+upload and streams a response back that you keep processing. It returns a duplex
+`{writable, readable, response}`: writable = request up, readable = response down.
 
 ```js
 import {chain} from 'stream-chain/web';
-import io, {ios} from 'double-meh';
+import io from 'double-meh';
 
 const pipe = chain([
   await io.stream.get(inputUrl), // source
   jsonlParser(),
   jsonlStringer(),
-  ios.put(processUrl, {as: 'ndjson'}), // upload → server → response streams on
+  io.stream.put(processUrl, {as: 'ndjson'}), // upload → server → response streams on
   jsonlParser(),
   record => console.log('processed:', record)
 ]);
 ```
 
-A non-2xx from `ios.put` errors the readable (so it propagates down the pipe); read `up.response`
-for status/headers, or pass `{ignoreBadStatus: true}` to stream the error body through.
+A non-2xx from `io.stream.put` errors the readable (so it propagates down the pipe); keep a
+reference to the duplex and await its `.response` for status/headers, or pass
+`{ignoreBadStatus: true}` to stream the error body through.
 
 ## See also
 

@@ -4,13 +4,19 @@ The retry service re-issues failed requests with exponential backoff — but onl
 
 ## Turn retries on
 
-Set `retries` to the number of extra attempts. Without it, nothing is retried.
+Set the `retry` option: `true` uses the configured default (`io.retry.retries`, 2), a number caps the extra attempts, and an object unlocks the full shape `{retries, initDelay, force, nextDelay, continueRetries}`.
 
 ```js
 import io from 'double-meh';
 
 // initial call + up to 3 retries
-const data = await io.get('https://api.example.com/flaky', null, {retries: 3});
+const data = await io.get('https://api.example.com/flaky', null, {retry: 3});
+
+// same thing, object form
+await io.get('https://api.example.com/flaky', null, {retry: {retries: 3}});
+
+// defaults: up to io.retry.retries (2) retries
+await io.get('https://api.example.com/flaky', null, {retry: true});
 ```
 
 ## Verb-aware safety
@@ -19,7 +25,7 @@ Retries only fire for requests that are safe to repeat. GET, HEAD, OPTIONS, PUT,
 
 ```js
 // not retried: repeating a POST could create two resources
-await io.post('https://api.example.com/orders', order, {retries: 3});
+await io.post('https://api.example.com/orders', order, {retry: 3});
 ```
 
 ## Make a POST safely retryable
@@ -28,20 +34,31 @@ Give the server a way to deduplicate. `idempotencyKey: true` generates a UUID on
 
 ```js
 await io.post('https://api.example.com/orders', order, {
-  retries: 3,
+  retry: 3,
   idempotencyKey: true // one Idempotency-Key header, reused on each attempt
 });
 ```
 
-A PATCH becomes retryable with `ifMatch` or `as: 'merge-patch'`. To override the safety gate entirely, force it with `retry: true`; disable per request with `retry: false`.
+A PATCH becomes retryable with `ifMatch` or `as: 'merge-patch'`. To override the safety gate entirely, force it with `retry: {force: true}`; disable per request with `retry: false`.
 
 ## Honor Retry-After
 
-When a `429` or `503` carries a `Retry-After` header, the service waits exactly that long — seconds or an HTTP date — instead of using its own backoff.
+When a `429` or `503` carries a `Retry-After` header, the service waits exactly that long — seconds or an HTTP date — instead of using its own backoff. Every pause, `Retry-After` included, is clamped to `io.retry.maxDelay` (default 30 s), so a hostile or misconfigured server cannot stall you for an hour.
 
 ```js
-await io.get('https://api.example.com/rate-limited', null, {retries: 5});
+await io.get('https://api.example.com/rate-limited', null, {retry: 5});
 // a 429 with `Retry-After: 2` pauses 2s before the next attempt
+```
+
+## Poll until done
+
+`continueRetries(response, attempt, options)` decides from each response whether to go again. With `retries: 0` it is a pure polling loop — the predicate alone drives it; with a positive `retries` it is bounded by that count. (The predicate sees responses, not network errors — those still follow the `retries` count.)
+
+```js
+// re-issue the GET while the server answers 202 Accepted
+const report = await io.get('https://api.example.com/reports/42', null, {
+  retry: {retries: 0, initDelay: 1000, continueRetries: response => response.status === 202}
+});
 ```
 
 ## A retried DELETE that 404s is a success
@@ -49,22 +66,22 @@ await io.get('https://api.example.com/rate-limited', null, {retries: 5});
 If a DELETE is retried and a later attempt returns `404`, the resource is already gone — the service reports `204 No Content` rather than surfacing the 404.
 
 ```js
-const env = await io.full.delete('https://api.example.com/things/1', null, {retries: 3});
+const env = await io.full.delete('https://api.example.com/things/1', null, {retry: 3});
 env.status; // 204 even if the retry saw a 404
 ```
 
 ## Tune the backoff
 
-`initDelay` sets the first pause (default 100 ms; use `0` in tests). `io.retry.nextDelay(delay, attempt, options)` computes each subsequent pause — the default doubles it, capped at 5 s. Replace it for custom backoff or jitter.
+`initDelay` sets the first pause (default 100 ms; use `0` in tests). `nextDelay(delay, attempt, options)` computes each subsequent pause — the default doubles it, capped at 5 s. Both can be set per request inside the `retry` object or globally on `io.retry` (which also holds `retries` and `maxDelay`).
 
 ```js
-await io.get(url, null, {retries: 4, initDelay: 250});
+await io.get(url, null, {retry: {retries: 4, initDelay: 250}});
 
 io.retry.initDelay = 200;
 io.retry.nextDelay = (delay, attempt) => Math.min(delay * 2, 10000) + Math.random() * 100;
 ```
 
-Note: a request whose body is a `ReadableStream` is never retried — the stream cannot be replayed.
+Note: an aborted request is never retried — an abort (yours or a `timeout`) always surfaces immediately. A request whose body is a `ReadableStream` is never retried either — the stream cannot be replayed.
 
 ## See also
 

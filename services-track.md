@@ -24,7 +24,7 @@ const [a, b] = await Promise.all([
 a === b; // true — one envelope object, decoded at the run level
 ```
 
-By default only GET is tracked. Set `track: true` to force it, `track: false` to skip it. Requests with a custom `transport` are not tracked.
+Tracking is GET-only, hard: `track: true` on a non-GET does nothing. Within GETs, `track: false` opts a request out, and `io.track.theDefault` — a boolean or a predicate `(options) => boolean`, default `options => !options.transport` — decides for requests that don't say. So GETs on a custom `transport` are not tracked unless they pass `track: true`.
 
 ## Skips streaming
 
@@ -37,15 +37,15 @@ await Promise.all([
 ]); // two independent responses
 ```
 
-## `wait: true`
+## `track: 'wait'`
 
-`wait: true` registers interest in a key **without firing a request**. The returned promise stays pending until a later real request (or `io.adopt`) for the same key lands, then resolves every waiter with that result.
+`track: 'wait'` registers interest in a key **without firing a request**. The returned promise stays pending until a later real request (or `io.adopt`) for the same key lands, then resolves every waiter with that result. `track: 'wait'` on a non-trackable request (a non-GET, or a stream) throws a `TypeError`.
 
 ```js
-const waiter = io.get({url: 'https://example.com/w', wait: true});
+const waiter = io.get({url: 'https://example.com/w', track: 'wait'});
 // nothing has been sent yet
-const real = io.get('https://example.com/w');       // the real request fires
-const [w, r] = await Promise.all([waiter, real]);   // both resolve to the landed data
+const real = io.get('https://example.com/w'); // the real request fires
+const [w, r] = await Promise.all([waiter, real]); // both resolve to the landed data
 ```
 
 ## `fly`, `flyByKey`, `isFlying`
@@ -57,14 +57,14 @@ These expose the in-flight registry directly:
 - `io.track.isFlying(target)` — the deferred if the key is currently in flight, else `undefined`.
 
 ```js
-io.track.fly('https://example.com/soon');       // register interest by target
+io.track.fly('https://example.com/soon'); // register interest by target
 const pending = io.track.isFlying('https://example.com/soon');
 if (pending) await pending.promise;
 ```
 
 ## Relationship to `io.adopt`
 
-`io.adopt(target, source)` fulfills a key from an externally issued response (a `Promise<Response>` or `Response`) instead of the network — it marks the key flying so a later real request does not also fire, resolves all waiters, and (when the cache is active) saves the GET. This is the basis of the **code-forward** handoff: a page can pre-register in-flight keys via `fly` and later feed their responses via `adopt`, so client hydration reuses server-issued data.
+`io.adopt(target, source)` fulfills a key from an externally issued response (a `Promise<Response>` or `Response`) instead of the network — it marks the key flying so a later real request does not also fire, resolves all waiters, and (when the cache is active and the request is cacheable) saves the GET. This is the basis of the **code-forward** handoff: a page can pre-register in-flight keys via `fly` and later feed their responses via `adopt`, so client hydration reuses server-issued data.
 
 ```js
 io.adopt('https://example.com/me', json({from: 'prelude'}));
@@ -73,7 +73,7 @@ const data = await io.get('https://example.com/me'); // no network — uses the 
 
 ## Attaching
 
-`io.track.attach()` / `io.track.detach()` toggle `io.track.active` and return `io`.
+The main entry attaches tracking for you. `io.track.attach()` / `io.track.detach()` toggle `io.track.active` and return `io`.
 
 ```js
 io.track.detach(); // disable dedup

@@ -1,15 +1,12 @@
 # Events
 
-`double-meh` ships a tiny synchronous event emitter bolted onto the `io` instance. It is general-purpose: you register string-keyed listeners with `io.on`, remove them with `io.off`, and dispatch with `io.emit`. All three are chainable and return `io`.
+`double-meh`'s core carries a tiny synchronous event emitter — no separate module, no install step. You register string-keyed listeners with `io.on`, remove them with `io.off`, and dispatch with `io.emit`. All three are chainable and return `io`. The library uses it to report the request life cycle (`'request'`, `'success'`, `'failure'`, `'retry'`, `'ready'`), and you can emit your own events through it too.
 
 ```js
 import io from 'double-meh';
 
-const onReady = () => console.log('io is ready');
-
-io.on('ready', onReady);
-io.emit('greet', 'world'); // runs any 'greet' listeners
-io.off('ready', onReady);
+io.on('failure', (error, ctx) => console.error(ctx.options.url, error));
+io.on('success', envelope => console.log(envelope.status));
 ```
 
 ## io.on(event, fn)
@@ -17,9 +14,7 @@ io.off('ready', onReady);
 Subscribe `fn` to `event`. The same function may be registered more than once (it will be called once per registration). Returns `io`, so calls chain.
 
 ```js
-io
-  .on('ready', () => console.log('ready'))
-  .on('error', err => console.error(err));
+io.on('ready', () => console.log('ready')).on('failure', err => console.error(err));
 ```
 
 ## io.off(event, fn)
@@ -43,9 +38,27 @@ io.on('progress', (loaded, total) => {
 io.emit('progress', 512, 1024); // logs "512/1024"
 ```
 
+## Life-cycle events
+
+Every run reports itself:
+
+- `'request'` — `(request, ctx)` when a run starts; `request` is the prepared request, `ctx.options` the resolved options.
+- `'success'` — `(envelope, ctx)` when a run produces an [envelope](envelope).
+- `'failure'` — `(error, ctx)` when a run throws (including `BadStatus`).
+- `'retry'` — `({attempt, response, error}, ctx)` before each attempt of the [retry service](services-retry); one of `response` / `error` is set depending on what triggered the retry.
+
+A cache hit still runs the pipeline, so it emits `'request'` and `'success'` like a network call. Deduplicated followers of a tracked GET share the leader's single run — one `'request'`/`'success'` pair, not one per caller.
+
+`io.inFlight` counts the currently active runs — handy for a global spinner:
+
+```js
+const spin = () => showSpinner(io.inFlight > 0);
+io.on('request', spin).on('success', spin).on('failure', spin);
+```
+
 ## The `'ready'` event
 
-The only event the library emits on its own is `'ready'`. It fires once during code-forwarding startup (`installCodeForward`), after any server-injected `__doubleMeh` prelude — queued setup callbacks, in-flight requests, and pre-arrived responses — has been drained. Use it to run code that depends on that handoff being complete.
+`'ready'` fires once during code-forwarding startup (`installCodeForward`), after any server-injected `__doubleMeh` prelude — queued setup callbacks, in-flight requests, and pre-arrived responses — has been drained. Use it to run code that depends on that handoff being complete.
 
 ```js
 io.on('ready', () => {
@@ -56,7 +69,7 @@ io.on('ready', () => {
 
 ## Custom events
 
-Beyond `'ready'`, the emitter is entirely yours: pick any event name and use `io` as a lightweight app-wide bus. `double-meh` never emits custom names itself, so there is no risk of collision.
+Beyond the wired names above, the emitter is yours: pick any other event name and use `io` as a lightweight app-wide bus.
 
 ```js
 io.on('auth:expired', () => io.get('/api/refresh'));
@@ -68,5 +81,6 @@ io.emit('auth:expired');
 ## See also
 
 - [Core API](Core-API)
+- [Retry](services-retry)
 - [Helpers](helpers)
 - [Code forwarding](Concepts%3A-code-forward)

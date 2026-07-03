@@ -26,16 +26,19 @@ valid JSON-`null` body**. See [Requests & options](Requests-and-options).
 
 ## Return model — the method declares the shape
 
-| Call | Returns |
-| --- | --- |
-| `io.get(url)` (any bare verb) | the parsed **data** |
-| `io.full.get(url)` | the full [envelope](envelope) `{data, status, ok, headers, response, …}` |
-| `io.stream.get(url)` | a Web `ReadableStream` (GET-only) — see [Streaming](Concepts%3A-streaming) |
-| `ios.put(url, opts)` | a streaming `{readable, writable, response}` [duplex](Concepts%3A-streaming) |
-| `io.head(url)` / `io.options(url)` | derived metadata (no body) |
+| Call                               | Returns                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `io.get(url)` (any bare verb)      | the parsed **data**                                                                                   |
+| `io.full.get(url)`                 | the full [envelope](envelope) `{data, status, ok, headers, response, …}`                              |
+| `io.stream.get(url)`               | a Web `ReadableStream` (GET-only) — see [Streaming](Concepts%3A-streaming)                            |
+| `io.stream.put(url, opts)`         | a streaming `{writable, readable, response}` [duplex](Concepts%3A-streaming) (also `.post`, `.patch`) |
+| `io.head(url)` / `io.options(url)` | the full envelope (metadata verbs — no body, so `data` is `undefined`)                                |
 
 The bare verb _is_ the envelope's `.data`: `io.get(url)` ≡ `(await io.full.get(url)).data`. Options
 tune behavior, **never** the return type.
+
+In TypeScript the verbs are generic: `io.get<T>(url)` → `Promise<T>`, `io.full.get<T>(url)` →
+`Promise<Envelope<T>>`; `io.head` / `io.options` return `Promise<Envelope>`.
 
 ## The callable `io` and endpoint descriptors
 
@@ -45,7 +48,7 @@ per call (scalars replace; `headers`/`query` merge per key; `url` stays from the
 
 ```js
 const endpoint = {url: '/things/7', headers: {authorization: token}};
-await io.get(endpoint);                       // GET with the auth header
+await io.get(endpoint); // GET with the auth header
 await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 ```
 
@@ -54,20 +57,42 @@ await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 `io` carries the services and the registration seams:
 
 - **Services:** [cache](services-cache), [track](services-track), [retry](services-retry),
-  [mock](services-mock) — each with `.attach()` / `.detach()` and per-request opt-in flags.
-- **Inspectors:** `io.inspect.request(fn)` and `io.inspect.response(fn)` rewrite requests / envelopes
-  (see [Cookbook: requests & responses](Cookbook%3A-requests-and-responses)).
+  [mock](services-mock) — each with `.attach()` / `.detach()` and per-request options (cache and
+  track are **on by default for GETs**; pass `cache: false` / `track: false` to opt out).
+- **Inspectors:** `io.inspect.request(fn, match?)` and `io.inspect.response(fn, match?)` rewrite
+  requests / envelopes; `match` scopes the inspector to matching request URLs — a URL prefix
+  string, a `RegExp`, or a predicate `(url) => boolean`. The registries (`io.requestInspectors`,
+  `io.responseInspectors`) hold `{fn, match}` entries (see
+  [Cookbook: requests & responses](Cookbook%3A-requests-and-responses)).
 - **Processors:** `io.registerData(processor)` (encode request bodies by type),
   `io.registerMime(processor)` (decode responses by content-type).
 - **Transports:** `io.registerTransport(name, fn)`, `io.defaultTransport` — see
   [fetch transport](transports-fetch).
 - **MIME registry:** `io.mimeTypes` — the mutable alias table behind the `as` option.
 
+## Events
+
+`io.on(event, fn)` / `io.off(event, fn)` / `io.emit(event, ...args)` — a tiny synchronous emitter
+(see [events](events)). The library emits: `'request' (request, ctx)` when a network run starts,
+`'success' (envelope, ctx)`, `'failure' (error, ctx)`, `'retry' ({attempt, response, error}, ctx)`
+per retry attempt, and `'ready'` after the [code-forward](Concepts%3A-code-forward) drain.
+`io.inFlight` counts active network runs. Note: a cache hit still runs the pipeline, so it emits
+`request`/`success`.
+
+## Instances
+
+The default export is the shared, fully-configured instance. `io.create()` returns an isolated
+instance with the same equipment (own registries, services, cache). `createIO()` (a named export)
+returns a **bare** pipeline — no transport, no services — for minimal builds that wire their own.
+
 ## Low-level helpers
 
-`io.run(options)` / `io.request(options)` (the raw pipeline, returns the envelope),
+`io.run(options)` (the raw pipeline, returns the envelope),
 `io.toEnvelope(response, options)` (wrap a `Response` you already have),
 `io.makeKey(options)` / `io.buildUrl(options)` (see [keys & URLs](key)), `io.makeVerb(method)`.
+
+Error classes ride on `io` too: `io.IOError` (the base), `io.FailedIO`, `io.TimedOut`,
+`io.BadStatus`, plus the `isAbort(error)` named export — see [Response envelope](envelope).
 
 ## See also
 

@@ -17,6 +17,7 @@
 - [The pipeline](Concepts%3A-the-pipeline)
 - [Streaming](Concepts%3A-streaming)
 - [Response envelope](envelope)
+- [Events](events)
 - [Code‐forward](Concepts%3A-code-forward)
 
 **Services**
@@ -30,7 +31,6 @@
 
 - [fetch transport](transports-fetch)
 - [keys & URLs](key)
-- [events](events)
 - [helpers](helpers)
 
 **Cookbook**

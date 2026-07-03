@@ -6,16 +6,16 @@ Every `io.full.*` call resolves to an envelope: the parsed body plus the status,
 import io from 'double-meh';
 
 const env = await io.full.get('https://api.example.com/users/1');
-env.data;    // parsed body
-env.status;  // 200
-env.ok;      // true
+env.data; // parsed body
+env.status; // 200
+env.ok; // true
 ```
 
 ## Eager core
 
 Four fields plus the raw response are set immediately:
 
-- `data` — the decoded body (JSON parsed for `*+json` content types, else text; `undefined` for HEAD/OPTIONS, 204, or empty bodies).
+- `data` — the decoded body (JSON parsed for `application/json` and `*+json` content types, else text; `undefined` for HEAD/OPTIONS, 204, or empty bodies). Malformed JSON throws `FailedIO` with the `SyntaxError` on `.cause`; the `decode` option forces another parse mode (see [Requests & options](Requests-and-options)).
 - `status` — the numeric HTTP status.
 - `ok` — the `Response.ok` boolean.
 - `headers` — a plain header dict (lower-cased keys; `set-cookie` collected into an array).
@@ -41,27 +41,36 @@ The rest are lazy getters that parse a header on access, so you only pay for wha
 
 ```js
 const env = await io.full.post('https://api.example.com/things', {name: 'Bob'});
-env.status;   // 201
+env.status; // 201
 env.location; // 'https://api.example.com/things/7' (resolved absolute)
-env.etag;     // '"v1"' or undefined
+env.etag; // '"v1"' or undefined
 ```
 
 ## Errors carry the envelope
 
-Failures throw one of three classes exported as `io.FailedIO`, `io.TimedOut`, and `io.BadStatus` (also importable by name). All extend `Error` and carry `.response` (a `Response`, or `undefined` when no response arrived) and `.options`. Only `BadStatus` mixes in the full envelope shape — `.data`, `.status`, `.ok`, `.headers`, and every lazy getter — so guard with `instanceof io.BadStatus` before reading them; `FailedIO`/`TimedOut` (network failure / timeout) carry just `.response` and `.options`.
+Failures throw one of four classes exported as `io.IOError`, `io.FailedIO`, `io.TimedOut`, and `io.BadStatus` (also importable by name). `IOError` is the base — it extends `Error` and carries `.options`; every wrap preserves the original error on `.cause`.
 
-- `FailedIO` — base class; transport/network failure with no usable response.
-- `TimedOut` — a `FailedIO` whose message is `'Timed out'`.
-- `BadStatus` — thrown for a non-2xx response (unless `ignoreBadStatus`); `e.data` is the parsed body, typically `problem+json`.
+- `IOError` — the base class; carries `.options`.
+- `FailedIO` — an `IOError`; transport/network failure. Adds `.response` (a `Response`, or `undefined` when none arrived).
+- `TimedOut` — a `FailedIO` whose message is `'Timed out'`; produced by the `timeout` option (milliseconds, implemented with `AbortSignal.timeout` composed with your `signal` via `AbortSignal.any`).
+- `BadStatus` — an `IOError` (not a `FailedIO`) thrown for a non-2xx response (unless `ignoreBadStatus`). It alone mixes in the full envelope shape — `.data`, `.status`, `.ok`, `.headers`, `.response`, and every lazy getter — so guard with `instanceof io.BadStatus` before reading them; `e.data` is the parsed body, typically `problem+json`.
+
+User aborts are not errors of the library: they pass through as the platform `AbortError` — never wrapped, never retried. The named export `isAbort(error)` recognizes them (both `AbortError` and the `TimeoutError` of a raw `AbortSignal.timeout`).
 
 ```js
+import io, {isAbort} from 'double-meh';
+
 try {
-  await io.get('https://api.example.com/missing');
+  await io.get('https://api.example.com/missing', null, {timeout: 5000});
 } catch (e) {
   if (e instanceof io.BadStatus) {
-    e.status;     // 404
-    e.data;       // parsed problem+json, e.g. {title: 'Nope'}
+    e.status; // 404
+    e.data; // parsed problem+json, e.g. {title: 'Nope'}
     e.data.title; // 'Nope'
+  } else if (e instanceof io.TimedOut) {
+    // took longer than 5s
+  } else if (isAbort(e)) {
+    // cancelled by your own signal
   }
 }
 ```

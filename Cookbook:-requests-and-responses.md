@@ -1,6 +1,6 @@
 # Cookbook: Requests and responses
 
-Inspectors are the hooks for cross-cutting concerns. `io.inspect.request(fn)` runs after a request is prepared but before it is dispatched; `io.inspect.response(fn)` runs after a response lands but before a bad status throws. Both run in registration order and can mutate in place or return a replacement.
+Inspectors are the hooks for cross-cutting concerns. `io.inspect.request(fn, match?)` runs after a request is prepared but before it is dispatched; `io.inspect.response(fn, match?)` runs after a response lands but before a bad status throws. The optional `match` — a URL prefix string, a RegExp, or a predicate `(url) => boolean` — scopes the inspector to matching request URLs. Inspectors run in registration order and can mutate in place or return a replacement.
 
 ## Rewrite requests
 
@@ -30,7 +30,7 @@ io.inspect.request(request => {
   if (bases[tag]) request.url = bases[tag] + request.url.slice(tag.length);
 });
 
-await io.get('@api/users/1');   // -> https://api.example.com/users/1
+await io.get('@api/users/1'); // -> https://api.example.com/users/1
 await io.post('@auth/login', creds);
 ```
 
@@ -51,6 +51,54 @@ io.inspect.request(request => {
   if (token) request.headers.set('Authorization', 'Bearer ' + token);
 });
 ```
+
+For a single origin, scope the inspector with `match` instead of testing inside it:
+
+```js
+io.inspect.request(request => {
+  request.headers.set('Authorization', 'Bearer ' + sessionStorage.getItem('api_token'));
+}, 'https://api.example.com/');
+```
+
+## Shape the request
+
+Platform objects work directly: a `Headers` instance for `options.headers`, a `URLSearchParams` as the query (positional or `options.query`). A few options cover the common transport tweaks:
+
+```js
+await io.get('https://api.example.com/search', new URLSearchParams('q=meh&limit=10'), {
+  headers: new Headers({'X-Trace': '1'}),
+  timeout: 5000, // ms; throws io.TimedOut when exceeded
+  bust: true // append a uniquifying query parameter to defeat intermediary caches
+});
+```
+
+- `timeout` composes with your own `signal` and surfaces as `io.TimedOut`.
+- `bust: true` appends `io-bust=<unique>`; a string picks the parameter name. Busted requests are never stored in `io.cache`.
+- `as` sets the request `Content-Type` only when a body exists — a GET with `as` no longer sends a bodyless `Content-Type` header.
+- Positional data on a DELETE becomes the query, like the other read verbs — but an explicit `options.data` on a DELETE is sent as the body, an escape hatch for APIs like Elasticsearch:
+
+```js
+await io.delete('https://search.example.com/things/_delete_by_query', null, {
+  data: {query: {match: {status: 'stale'}}}
+});
+```
+
+## Control response decoding
+
+Decoding normally follows the response `Content-Type`; `decode` overrides it — `'json' | 'text' | 'blob' | 'arrayBuffer' | 'formData'`, or a function `(response, options) => any`. `onDownloadProgress(info)` fires as body bytes arrive, with `info = {loaded, total, lengthComputable}`.
+
+```js
+const text = await io.get(url, null, {decode: 'text'}); // keep mislabeled JSON raw
+
+const blob = await io.get(imageUrl, null, {
+  decode: 'blob',
+  onDownloadProgress: ({loaded, total, lengthComputable}) => {
+    if (lengthComputable) renderProgress(loaded / total);
+  }
+});
+```
+
+Note: malformed JSON on a JSON content-type throws `io.FailedIO` (the `SyntaxError` is on `.cause`, the response is attached); an empty body with a JSON content-type decodes to `undefined`.
 
 ## Post-process every response
 
@@ -73,13 +121,16 @@ io.inspect.response((envelope, ctx) => {
 
 ## Centralize error handling
 
-Wrap the verbs once and classify failures in a single place. `io.BadStatus` means the server answered with a non-2xx (use `.status` / `.data`); a plain `io.FailedIO` that is *not* a `BadStatus` means the request never got an answer — offline, DNS, CORS, or a timeout (`io.TimedOut`).
+Wrap the verbs once and classify failures in a single place. All I/O failures extend `io.IOError`. `io.BadStatus` means the server answered with a non-2xx (it carries the full envelope — use `.status` / `.data`); `io.FailedIO` means the request never got an answer — offline, DNS, CORS, or a timeout (`io.TimedOut`, a `FailedIO` subclass). The original error is preserved on `.cause`. A user abort is never wrapped — it surfaces as the platform `AbortError`; test with the exported `isAbort(error)`.
 
 ```js
-const request = async (fn) => {
+import io, {isAbort} from 'double-meh';
+
+const request = async fn => {
   try {
     return await fn();
   } catch (error) {
+    if (isAbort(error)) throw error; // the caller cancelled — not a failure
     if (error instanceof io.BadStatus) {
       if (error.status === 401 || error.status === 403) {
         location.assign('/login'); // expired or missing credentials

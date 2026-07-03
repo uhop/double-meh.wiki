@@ -30,7 +30,7 @@ const person = await io.get('https://api.example.com/people/42');
 Named exports are the same functions, if you prefer them:
 
 ```js
-import {get, post, full, ios, stream} from 'double-meh';
+import {get, post, full, stream} from 'double-meh';
 ```
 
 ## The four return modes
@@ -38,10 +38,10 @@ import {get, post, full, ios, stream} from 'double-meh';
 The method you call fixes what comes back — options never change the return _type_:
 
 ```js
-await io.get(url);              // → parsed data (the 99% path)
-await io.full.get(url);         // → the full envelope {data, status, ok, headers, response, ...}
-await io.stream.get(url);       // → a Web ReadableStream (the raw body)
-ios.put(url, {as: 'ndjson'});  // → a streaming {readable, writable, response} duplex
+await io.get(url); // → parsed data (the 99% path)
+await io.full.get(url); // → the full envelope {data, status, ok, headers, response, ...}
+await io.stream.get(url); // → a Web ReadableStream (the raw body)
+io.stream.put(url, {as: 'ndjson'}); // → a streaming {writable, readable, response} duplex
 ```
 
 See [Core API](Core-API) for the full return model and [Streaming](Concepts%3A-streaming) for the last two.
@@ -51,9 +51,9 @@ See [Core API](Core-API) for the full return model and [Streaming](Concepts%3A-s
 `verb(url, data?, options?)` — for **reads** `data` is the query, for **writes** it is the body:
 
 ```js
-await io.get('/search', {q: 'cats', page: 2});        // → /search?q=cats&page=2
-await io.post('/things', {name: 'Bob'});              // JSON body {"name":"Bob"}
-await io.put('/things/7', updated, {ifMatch: etag});  // conditional write
+await io.get('/search', {q: 'cats', page: 2}); // → /search?q=cats&page=2
+await io.post('/things', {name: 'Bob'}); // JSON body {"name":"Bob"}
+await io.put('/things/7', updated, {ifMatch: etag}); // conditional write
 ```
 
 ## Errors
