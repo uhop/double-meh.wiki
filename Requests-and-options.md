@@ -28,6 +28,7 @@ await io.put(url, feature, {as: 'geojson'});
 | `data` (2nd arg, reads)    | query. An **object** or a `URLSearchParams` → param bag; a **scalar** → raw query (`io.get(url, 123)` → `?123`); empty string / `null` / `undefined` → no query.                             |
 | `query`                    | explicit query bag — an object or a `URLSearchParams` (use when the 2nd arg is a body, e.g. a POST with query params).                                                                       |
 | `fields`, `sort`, `expand` | `string[]` → comma-joined query params (`?fields=a,b`).                                                                                                                                      |
+| `page`                     | `{offset, limit}` or `{cursor}` → `?offset=40&limit=20` / `?cursor=…`. [io.paginate](helpers) follows pages for you.                                                                         |
 | `bust`                     | `true` or a param name → appends a uniquifying query parameter (`io-bust=<value>` by default) to defeat intermediary caches. Busted requests are never stored in [io.cache](services-cache). |
 
 See [keys & URLs](key) for URL building.

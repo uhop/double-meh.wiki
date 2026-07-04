@@ -1,6 +1,6 @@
 # Helpers
 
-Higher-level glue built on the core verbs. Currently this is a single helper, `io.update`, which turns a read-modify-write into a safe conditional `PUT` with automatic conflict retry.
+Higher-level glue built on the core verbs: `io.update` turns a read-modify-write into a safe conditional `PUT` with automatic conflict retry, `io.paginate` iterates a paged collection row by row, and `io.getByIds` batch-reads a set of ids in one request.
 
 ```js
 import io from 'double-meh';
@@ -10,6 +10,14 @@ const updated = await io.update('https://example.com/u/1', cur => ({
   ...cur,
   n: cur.n + 1
 }));
+
+// walk a paged collection as if it were one list
+for await (const product of io.paginate('/products', {category: 'audio'})) {
+  render(product);
+}
+
+// one request for a hand-picked set of ids
+const selection = await io.getByIds('/products/by-ids', ['ap-31', 'ap-77']);
 ```
 
 ## io.update(target, fn, options?)
@@ -47,6 +55,46 @@ await io.update('/api/doc/42', doc => (doc.archived ? undefined : {...doc, archi
 `options` (third argument) is forwarded to both the `GET` and the `PUT`, so you can pass headers, query, `signal`, and other per-request settings. Note that `cache: false` (on the read) and `ifMatch` (on the write) are set for you.
 
 `target` may be a URL string, a `URL`, or an options object with a `url` — the same shapes the core verbs accept.
+
+## io.paginate(url, data?, options?)
+
+An async iterable of **rows** across a paged collection — the request fires on the first iteration, pages load as you consume, and the loop ends at the collection's end. It understands the common paging shapes and picks per response:
+
+1. **Body links** — an envelope with a `links` object follows `links.next` (relative URLs resolve against the response); a missing/`null` `next` is the last-page signal.
+2. **Cursor** — an envelope with a `cursor` echoes it back (`?cursor=…`) until the server returns a `null`/absent cursor.
+3. **Offset** — an envelope echoing a numeric `offset` advances by `items.length` (never by the requested limit — servers clamp), reuses the echoed effective `limit`, and stops at `offset + items.length >= total`, on a page shorter than `limit`, or on an empty page.
+4. **Bare arrays** — pages by the `Link` response header (`rel="next"`), GitHub-style.
+
+The page array is `data` in an envelope (`{data, offset, limit, total?, links?}`) or the body itself; anything else throws `FailedIO`. A continuation that repeats a page (a self-referential `next`, a stuck cursor) also throws `FailedIO` instead of looping forever.
+
+```js
+// start at a specific page and size — the page option lowers to ?offset=&limit=
+for await (const row of io.paginate('/products', null, {page: {offset: 40, limit: 20}})) {
+  render(row);
+}
+
+// stop early: breaking out is fine — nothing else is fetched
+for await (const row of io.paginate('/logs', {level: 'error'})) {
+  if (isOld(row)) break;
+}
+```
+
+`data` and `options` behave exactly like `io.get`'s — query dicts, headers, `signal`, `cache`, and the `page: {offset, limit, cursor}` option (which also works on plain verbs).
+
+## io.getByIds(url, ids, options?)
+
+A batch read for a set of identifiers: one request instead of N. The natural form is a plain, **cacheable** `GET` with the list comma-joined into one `ids` parameter; when the built URL would exceed `io.getByIds.urlLimit` (default 2000 characters), it falls back to a `POST` carrying `{keys: [...]}` in the body — still a read, at the cost of cacheability.
+
+```js
+const result = await io.getByIds('/users/by-ids', ['yr8', '6Rc', '3kTMd']);
+// GET /users/by-ids?ids=yr8,6Rc,3kTMd
+// → {data: [{...}, {...}, null]}  — length-preserving, misses come back as null
+
+// thousands of ids? the list moves to a POST body automatically
+await io.getByIds('/users/by-ids', manyIds);
+```
+
+Other request options compose — `fields`/`expand` lowering and `query` params stay on the URL in both forms. The response passes through as-is (conventionally the length-preserving `{data: [...]}` envelope, in the caller's order).
 
 ## See also
 
