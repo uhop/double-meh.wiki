@@ -74,24 +74,23 @@ await io.cache.sweep(); // purge entries past their expiresAt
 
 ## Swappable storage
 
-The backend lives at `io.cache.storage` and defaults to an in-memory `Map`. Any object implementing `get / set / delete / clear / keys` (sync or async) can replace it — for example a persistent or shared store.
+The backend lives at `io.cache.storage` and defaults to an in-memory `Map`. Any object implementing `get / set / delete / clear / keys` (sync or async) can replace it. Persistent backends ship with the library — filesystem and SQLite for CLIs, the Cache API for browsers — see [Storage backends](storage).
 
 ```js
-io.cache.storage = {
-  get: key => myStore.read(key),
-  set: (key, entry) => myStore.write(key, entry),
-  delete: key => myStore.drop(key),
-  clear: () => myStore.reset(),
-  keys: () => myStore.list()
-};
+import {fsStorage} from 'double-meh/storage/fs.js';
+
+io.cache.storage = fsStorage({name: 'my-app'}); // survives runs, shared across processes
 ```
 
 ## Pre-populating with `save`
 
 `io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call.
 
+The adopted envelope resolves **without waiting for the storage write** — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), `io.cache.idle()` awaits all outstanding writes.
+
 ```js
 await io.adopt('https://example.com/cf', json({from: 'prefetch'}));
+await io.cache.idle(); // storage write landed
 const data = await io.get('https://example.com/cf'); // no network
 ```
 
@@ -107,6 +106,7 @@ io.cache.attach();
 ## See also
 
 - [Core API](Core-API)
+- [Storage backends](storage)
 - [Track](services-track)
 - [Retry](services-retry)
 - [Mock](services-mock)

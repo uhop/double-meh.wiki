@@ -1220,7 +1220,7 @@
       "title": "Cache",
       "heading": "Swappable storage",
       "anchor": "swappable-storage",
-      "text": "The backend lives at io.cache.storage and defaults to an in-memory Map. Any object implementing get / set / delete / clear / keys (sync or async) can replace it — for example a persistent or shared store. io.cache.storage = { get: key => myStore.read(key), set: (key, entry) => myStore.write(key, entry), delete: key => myStore.drop(key), clear: () => myStore.reset(), keys: () => myStore.list() };"
+      "text": "The backend lives at io.cache.storage and defaults to an in-memory Map. Any object implementing get / set / delete / clear / keys (sync or async) can replace it. Persistent backends ship with the library — filesystem and SQLite for CLIs, the Cache API for browsers — see Storage backends. import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'}); // survives runs, shared across processes"
     },
     {
       "id": 152,
@@ -1228,7 +1228,7 @@
       "title": "Cache",
       "heading": "Pre-populating with save",
       "anchor": "pre-populating-with-save",
-      "text": "io.cache.save(target, response, ttl?) stores a response directly. io.adopt uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call. await io.adopt('https://example.com/cf', json({from: 'prefetch'})); const data = await io.get('https://example.com/cf'); // no network"
+      "text": "io.cache.save(target, response, ttl?) stores a response directly. io.adopt uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call. The adopted envelope resolves without waiting for the storage write — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), io.cache.idle() awaits all outstanding writes. await io.adopt('https://example.com/cf', json({from: 'prefetch'})); await io.cache.idle(); // storage write landed const data = await io.get('https://example.com/cf'); // no network"
     },
     {
       "id": 153,
@@ -1244,7 +1244,7 @@
       "title": "Cache",
       "heading": "See also",
       "anchor": "see-also",
-      "text": "Core API Track Retry Mock Streaming"
+      "text": "Core API Storage backends Track Retry Mock Streaming"
     },
     {
       "id": 155,
@@ -1472,6 +1472,62 @@
     },
     {
       "id": 183,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "Storage backends",
+      "anchor": "storage-backends",
+      "text": "io.cache reads and writes entries through a swappable storage interface — get / set / delete / clear / keys, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Four backends ship under double-meh/storage/: Backend Import Platform Persistence --- --- --- --- memory double-meh/storage/memory.js everywhere none — per instance (the default) filesystem double-meh/storage/fs.js Node, Bun, Deno survives runs; shared across processes SQLite double-meh/storage/sqlite.js Node ≥ 22.5, Bun survives runs; many small entries, concurrent writers Cache API double-meh/storage/cache-api.js browsers, Deno survives reloads Swap one in by assigning io.cache.storage: import io from 'double-meh'; import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'});"
+    },
+    {
+      "id": 184,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "memory",
+      "anchor": "memory",
+      "text": "The default: a plain Map behind the interface. Zero setup, zero persistence — the right fit for a long-running service and intra-run dedup. import {memoryStorage} from 'double-meh/storage/memory.js'; io.cache.storage = memoryStorage(); // a fresh, empty store"
+    },
+    {
+      "id": 185,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "filesystem",
+      "anchor": "filesystem",
+      "text": "One file per entry in the OS cache directory — $XDGCACHEHOME / /.cache on Linux, /Library/Caches on macOS, %LOCALAPPDATA% on Windows — namespaced by name. Filenames are SHA-256 hashes of the cache key; each file is a JSON metadata line followed by the raw body bytes. Writes go to a temp file and are renamed into place, so concurrent processes never observe a torn entry. Corrupt or foreign files degrade to a cache miss. import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'}); // /my-app/ io.cache.storage = fsStorage({directory: '/tmp/scratch-cache'}); // explicit location Options: name (app namespace inside the OS cache dir, default 'double-meh') or directory (explicit path, overrides name). The resolved path is exposed as storage.directory."
+    },
+    {
+      "id": 186,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "SQLite",
+      "anchor": "sqlite",
+      "text": "An optional backend for heavy use: many small entries, concurrent writers, transactional atomicity. It is feature-detected — bun:sqlite on Bun, node:sqlite on Node (≥ 22.5) — and deliberately not supported on Deno, which ships no built-in driver: a dependency would leave the zero-dependency path. The factory is async because the driver import is. import {sqliteStorage} from 'double-meh/storage/sqlite.js'; io.cache.storage = await sqliteStorage({name: 'my-app'}); // /my-app/cache.sqlite io.cache.storage = await sqliteStorage({database: ':memory:'}); // explicit database Options: name (as above) or database (a file path or ':memory:'). The storage object adds close() and exposes the resolved path as storage.database."
+    },
+    {
+      "id": 187,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "Cache API",
+      "anchor": "cache-api",
+      "text": "The browser backend: entries persist in caches.open(name) and survive reloads, so a returning user starts warm. Entry metadata rides as synthetic x-io- headers on the stored Response (stripped on read). Requires a secure context (HTTPS or localhost). import {cacheApiStorage} from 'double-meh/storage/cache-api.js'; io.cache.storage = cacheApiStorage({name: 'my-app'}); Deno also ships the Cache API, but without cache.keys() — keys, sweep, and prefix eviction need a browser there; exact get/set/remove work everywhere. Freshness on reload is a recipe, not built-in behavior: to let a full reload clear the app cache, call caches.delete('my-app') (optionally gated on a real reload via the Navigation Timing API), or scope it with prefix eviction."
+    },
+    {
+      "id": 188,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "Writing your own",
+      "anchor": "writing-your-own",
+      "text": "Any object with the five methods works; each may return a value or a promise: io.cache.storage = { get: key => myStore.read(key), // CacheEntry | undefined set: (key, entry) => myStore.write(key, entry), delete: key => myStore.drop(key), clear: () => myStore.reset(), keys: () => myStore.list() // string[] }; An entry is {status, statusText, headers, body, etag?, lastModified?, expiresAt} — headers as an array of pairs, body an ArrayBuffer, expiresAt an absolute timestamp (Infinity = never expires). Keep etag / lastModified mirrored in headers (the built-in entries always are — both fields are derived from them)."
+    },
+    {
+      "id": 189,
+      "page": "storage",
+      "title": "Storage backends",
+      "heading": "See also",
+      "anchor": "see-also",
+      "text": "Cache Core API Cookbook: caching"
+    },
+    {
+      "id": 190,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch transport",
@@ -1479,7 +1535,7 @@
       "text": "double-meh's one built-in transport wraps the platform fetch() and returns its Response unchanged. It is registered under the name fetch and installed as io.defaultTransport, so every request goes through it unless you select another. import io from 'double-meh'; // Uses the fetch transport by default — no configuration needed. const user = await io.get('https://api.example.com/users/1');"
     },
     {
-      "id": 184,
+      "id": 191,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "What it does",
@@ -1487,7 +1543,7 @@
       "text": "The transport receives a PreparedRequest ({url, method, headers, body, signal, ...}) plus the request context, and calls real fetch(request.url, init). double-meh's own method, headers, and body are always applied last, so they win over anything else; signal is set only when the request actually carries one. // Equivalent, low-level view of what the transport builds: // fetch(request.url, {method, headers, body, signal?}) const env = await io.full.get('https://api.example.com/x'); env.response; // the raw Response the transport returned"
     },
     {
-      "id": 185,
+      "id": 192,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Automatic duplex: 'half' for streams",
@@ -1495,7 +1551,7 @@
       "text": "When the request body is a ReadableStream, the transport sets duplex: 'half' on the fetch init automatically — required by the platform to stream an upload. const body = someReadableStream(); await io.put('https://api.example.com/upload', body); // transport adds duplex: 'half' because body.getReader is a function"
     },
     {
-      "id": 186,
+      "id": 193,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch option sub-bag",
@@ -1503,7 +1559,7 @@
       "text": "options.fetch is a RequestInit sub-bag: every field on it is spread into the fetch init before double-meh applies its own method/headers/body (and signal, when present). Use it to reach RequestInit knobs double-meh does not model directly. await io.get(url, data, { fetch: { credentials: 'include', mode: 'cors', redirect: 'manual', integrity: 'sha256-...', referrer: 'https://app.example.com/' } }); Because double-meh's fields are set last, method, headers, and body cannot be overridden through this bag (signal only wins when the request has one — a fetch: {signal} on a signal-less request passes through): // method stays 'GET' even though a stray method would be ignored here await io.get(url, null, {fetch: {credentials: 'include', mode: 'cors'}}); // -> fetch init: {credentials: 'include', mode: 'cors', method: 'GET', ...}"
     },
     {
-      "id": 187,
+      "id": 194,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Custom transports",
@@ -1511,7 +1567,7 @@
       "text": "Register your own transport with io.registerTransport(name, fn) and select it per request via options.transport. A transport is (request, ctx) => Promise ; ctx.options holds the resolved options (including ctx.options.fetch). io.registerTransport('logging', (request, ctx) => { console.log(request.method, request.url); return fetch(request.url, { method: request.method, headers: request.headers, body: request.body, signal: request.signal }); }); await io.get(url, null, {transport: 'logging'}); If options.transport names no registered transport, io.defaultTransport (the fetch transport) is used."
     },
     {
-      "id": 188,
+      "id": 195,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "See also",
@@ -1519,7 +1575,7 @@
       "text": "Core API Requests & options Response envelope Request keys & URLs"
     },
     {
-      "id": 189,
+      "id": 196,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "double-meh",
@@ -1527,7 +1583,7 @@
       "text": "[npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh double-meh is a modern, fetch-native HTTP I/O library for browsers and CLIs (Node, Bun, Deno) — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, defaults) so that use stays trivial: const person = await io.get(url). REST correctness — conditional writes, idempotency, problem+json, content negotiation — is a per-call one-liner, not a project. The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\". Why it might be for you: The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type — no resolveWithFullResponse-style flags. One envelope contract. {data, status, ok, headers, response} plus lazily-parsed validators, Link pagination, Retry-After, Server-Timing — and a thrown BadStatus carries the same shape, so error handling reads like success handling. Composable services. In-flight dedup and an app-governed cache (both on by default for GETs), verb-safety-aware retry, and a mock service that runs through the real pipeline — your tests need no server, and a mocked 503 really gets retried. Web-native streaming, both directions. Response streams, request streams, and {writable, readable, response} duplexes that drop straight into a stream-chain pipeline — plus parsed record iteration (JSONL / json-seq) and a reconnecting SSE client on top. Solid. Zero dependencies, ESM, bundled TypeScript typings, tested across Node, Bun, and Deno."
     },
     {
-      "id": 190,
+      "id": 197,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Examples",
@@ -1535,7 +1591,7 @@
       "text": "The everyday path — and the envelope when you need metadata: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); // parsed data const {data, etag} = await io.full.get('https://api.example.com/people/42'); Safe writes — the library lowers intent to the correct headers and refuses unsafe retries: // conditional update: If-Match from the read above; a lost race is a 412, not a lost write await io.put('https://api.example.com/people/42', {...data, email}, {ifMatch: etag}); // or the whole read → apply → conditional PUT loop, with 412 → re-read → retry built in await io.update('https://api.example.com/people/42', person => ({...person, email})); // effectively-once POST: one Idempotency-Key minted per logical op, reused across retries await io.post('https://api.example.com/orders', order, {idempotencyKey: true, retry: true}); Failures carry the envelope — problem+json is already parsed: try { await io.get('https://api.example.com/missing'); } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data?.detail); } Stream a request body up and the response back down through one duplex: const {writable, readable, response} = io.stream.put('https://api.example.com/bulk', {as: 'jsonl'}); source.pipeTo(writable); // request streams up const envelope = await response; // status/headers arrive before the body drains"
     },
     {
-      "id": 191,
+      "id": 198,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "The lay of the land",
@@ -1543,7 +1599,7 @@
       "text": "Verbs: get, head, post, put, patch, delete (+ del/remove), options — on the callable io, mirrored under io.full (envelopes) and io.stream (streams/duplexes). A reusable options bag makes an endpoint descriptor shared across verbs. Options lower intent: ifMatch, ifNoneMatch, idempotencyKey, accept, as, decode, timeout, retry, cache, track, bust, fields/sort/expand query builders — the full reference. Services: track (dedup + adopt), cache (TTL, 304 revalidation, pattern invalidation), retry (incl. polling), mock. Scope defaults per host with predicates, or isolate consumers entirely with io.create(). Code-forward: an inline prelude fires requests before the library loads; the library adopts them seamlessly — Concepts: code-forward. Extensible everywhere: transports, request/response inspectors (URL-scoped), data & MIME processors, lifecycle events."
     },
     {
-      "id": 192,
+      "id": 199,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Install",
@@ -1551,7 +1607,7 @@
       "text": "npm i double-meh ESM-only. CJS consumers can require('double-meh') on Node ≥ 20.19 (require(esm))."
     },
     {
-      "id": 193,
+      "id": 200,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Documentation",
@@ -1559,7 +1615,7 @@
       "text": "The canonical documentation lives in the project wiki — guides, concepts, cookbooks, and the per-module reference, with ranked search. Migrating from heya/io / heya/io-node? double-meh is their fetch-native successor — the feature parity map is in the repo at dev-docs/heya-io-parity.md."
     },
     {
-      "id": 194,
+      "id": 201,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Release history",
@@ -1567,7 +1623,7 @@
       "text": "1.0.0 The initial release."
     },
     {
-      "id": 195,
+      "id": 202,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "License",

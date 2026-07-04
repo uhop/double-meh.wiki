@@ -34,6 +34,7 @@
 - [helpers](helpers)
 - [records](records)
 - [sse](sse)
+- [storage backends](storage)
 
 **Cookbook**
 
