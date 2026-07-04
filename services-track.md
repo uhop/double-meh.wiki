@@ -26,6 +26,17 @@ a === b; // true — one envelope object, decoded at the run level
 
 Tracking is GET-only, hard: `track: true` on a non-GET does nothing. Within GETs, `track: false` opts a request out, and `io.track.theDefault` — a boolean or a predicate `(options) => boolean`, default `options => !options.transport` — decides for requests that don't say. So GETs on a custom `transport` are not tracked unless they pass `track: true`.
 
+## Cancellation is refcounted
+
+The shared request runs on the tracker's own signal, not any caller's. Aborting your `signal` detaches **only you** — your promise rejects with your `AbortError` (or `TimedOut`), while other waiters keep the request alive and get the response. The wire request aborts only when the **last** waiter leaves; a caller without a signal pins it to completion.
+
+```js
+const mine = new AbortController();
+const a = io.get('/report', null, {signal: mine.signal});
+const b = io.get('/report'); // deduped onto the same request
+mine.abort(); // a rejects; b still resolves with the response
+```
+
 ## Skips streaming and custom decodes
 
 `stream: true` requests are never deduped — each streaming caller gets its own response and body. A request with a `decode` override is not deduped either: the shared envelope is decoded once, with the leader's settings, so a custom decode must stay private. (The [cache](services-cache) is unaffected — it stores bytes, and every reader decodes its own copy.)
