@@ -32,7 +32,27 @@ await installZlibEncoders(io); // registers br; zstd where the runtime ships it
 await io.post('/bulk', bigPayload, {compress: 'br'});
 ```
 
-Works on Node, Bun, and Deno. `br` always registers (brotli quality is tuned to 5 — the on-the-fly convention; the zlib default of 11 is for static assets). `zstd` is feature-detected (`zlib.createZstdCompress`) and simply absent where the runtime lacks it.
+Works on Node, Bun, and Deno. `br` always registers (brotli quality defaults to 5 — the on-the-fly convention; the zlib default of 11 is for static assets). `zstd` is feature-detected (`zlib.createZstdCompress`) and simply absent where the runtime lacks it.
+
+## Parameterizing encoders
+
+Compression parameters are set **at registration, not per request** — pick a policy once, name it, and select it by name at call sites. Two mechanisms, both riding `node:zlib` options verbatim:
+
+```js
+// 1. configure the default registrations
+await installZlibEncoders(io, {br: {quality: 7}, zstd: {level: 10}});
+
+// 2. factories — register named variants for distinct policies
+import {brotliEncoder, gzipEncoder} from 'double-meh/encoders/zlib.js';
+
+io.encoders.brMax = await brotliEncoder({quality: 11}); // static-asset grade
+io.encoders.gzipFast = await gzipEncoder({level: 1}); // cheap telemetry uploads
+await io.post('/telemetry', batch, {compress: 'gzipFast'});
+```
+
+Factories: `gzipEncoder(options)`, `deflateEncoder(options)` (standard `ZlibOptions` — `level`, `memLevel`, `strategy`, …), `brotliEncoder(options)` (`quality` is sugar for `params[BROTLI_PARAM_QUALITY]`; explicit `params` win), `zstdEncoder(options)` (`level` is sugar for `params[ZSTD_c_compressionLevel]`; throws where the runtime ships no zstd).
+
+Honoring is best-effort by construction: the platform `CompressionStream` pair has **no knobs at all** (the web standard takes only the format name), so the out-of-the-box `gzip`/`deflate` ignore nothing — they simply can't be parameterized. Passing `gzip`/`deflate` options to `installZlibEncoders` replaces them with parameterized `node:zlib` versions (CLI runtimes only).
 
 ## Body handling rules
 
