@@ -35,6 +35,7 @@
 - [records](records)
 - [sse](sse)
 - [storage backends](storage)
+- [compression encoders](encoders)
 
 **Cookbook**
 
