@@ -47,6 +47,20 @@ const body = await io.get('https://example.com/r', null, {cache: {ttl: 0}});
 
 Only `ok` (2xx) responses are ever stored; error responses pass straight through.
 
+## Representations and `Vary`
+
+Cache identity is representation-aware on both sides of the wire:
+
+- **Request side** — the effective `Accept` extends the cache key (see [keys & URLs](key)), so a JSON read and a CSV read of the same URL are two entries that coexist; neither overwrites the other.
+- **Response side** — when a response names selecting headers via `Vary` (say `Vary: Accept-Language`), the entry snapshots the request's values for them. A later read whose values differ is a **miss** and refetches (one variant per key: the new response replaces the old). `Vary: *` marks the response uncacheable — it is never stored.
+
+```js
+await io.get('/report'); // JSON entry
+await io.get('/report', null, {accept: 'text/csv'}); // CSV entry — both cached
+await io.get('/doc', null, {headers: {'accept-language': 'de'}});
+// if the response says Vary: Accept-Language, an 'en' read refetches instead of serving German
+```
+
 ## Invalidation with `remove`
 
 `io.cache.remove(pattern)` evicts by:
@@ -62,6 +76,8 @@ await io.cache.remove('https://example.com/users/*'); // prefix
 await io.cache.remove(/\/users\//); // RegExp on the key
 await io.cache.remove(key => key.includes('draft')); // predicate
 ```
+
+An exact URL owns all of its accept variants — removing it evicts the JSON and the CSV entry alike (`io.update`'s invalidation relies on this).
 
 ## Clearing and sweeping
 

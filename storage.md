@@ -82,7 +82,7 @@ io.cache.storage = {
 };
 ```
 
-An entry is `{status, statusText, headers, body, etag?, lastModified?, expiresAt}` — `headers` as an array of pairs, `body` an `ArrayBuffer`, `expiresAt` an absolute timestamp (`Infinity` = never expires). Keep `etag` / `lastModified` mirrored in `headers` (the built-in entries always are — both fields are derived from them).
+An entry is `{status, statusText, headers, body, etag?, lastModified?, expiresAt, vary?}` — `headers` as an array of pairs, `body` an `ArrayBuffer`, `expiresAt` an absolute timestamp (`Infinity` = never expires), and `vary` an optional selecting-header snapshot (see [Cache § Representations and Vary](services-cache)) that must round-trip as stored. Keep `etag` / `lastModified` mirrored in `headers` (the built-in entries always are — both fields are derived from them).
 
 ## See also
 

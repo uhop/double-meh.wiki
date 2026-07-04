@@ -14,7 +14,7 @@ const [a, b] = await Promise.all([
 
 ## Decoded-envelope dedup
 
-The first caller of a key marks it in-flight and runs the request; later callers awaiting the same key receive the **same** resolved envelope — decoded once, not cloned and reparsed. Dedup is keyed by method + URL, so different keys never share.
+The first caller of a key marks it in-flight and runs the request; later callers awaiting the same key receive the **same** resolved envelope — decoded once, not cloned and reparsed. Dedup is keyed by method + URL **+ representation** (the effective `Accept` — see [keys & URLs](key)), so concurrent GETs asking for different representations each get their own request rather than sharing one body.
 
 ```js
 const [a, b] = await Promise.all([
@@ -26,9 +26,9 @@ a === b; // true — one envelope object, decoded at the run level
 
 Tracking is GET-only, hard: `track: true` on a non-GET does nothing. Within GETs, `track: false` opts a request out, and `io.track.theDefault` — a boolean or a predicate `(options) => boolean`, default `options => !options.transport` — decides for requests that don't say. So GETs on a custom `transport` are not tracked unless they pass `track: true`.
 
-## Skips streaming
+## Skips streaming and custom decodes
 
-`stream: true` requests are never deduped — each streaming caller gets its own response and body.
+`stream: true` requests are never deduped — each streaming caller gets its own response and body. A request with a `decode` override is not deduped either: the shared envelope is decoded once, with the leader's settings, so a custom decode must stay private. (The [cache](services-cache) is unaffected — it stores bytes, and every reader decodes its own copy.)
 
 ```js
 await Promise.all([

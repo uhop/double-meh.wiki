@@ -23,6 +23,17 @@ a === b; // true
 a; // 'GET https://api.example.com/x?a=1&b=2'
 ```
 
+### The representation dimension
+
+A request that asks for a different **representation** is a different identity: the effective `Accept` (the `accept` option, or an `Accept` header) extends the key when it differs from the prepared default (`application/json`) — so a JSON read and a CSV read of the same URL neither dedup into one envelope nor overwrite each other in the cache. The default and an explicit `accept: 'application/json'` are deliberately the **same** identity.
+
+```js
+io.makeKey({url: 'https://api.example.com/x'});
+// 'GET https://api.example.com/x'
+io.makeKey({url: 'https://api.example.com/x', accept: 'text/csv'});
+// 'GET https://api.example.com/x accept=text/csv'
+```
+
 ## `io.buildUrl(options)`
 
 Builds the query from the options and merges it into `options.url` via `new URL()` (relative URLs resolve against `location.href` where one exists). Parameters already on the URL are kept and the new ones appended after them; unlike the key, the sent URL keeps the query in insertion order. A `#fragment` survives, with the query inserted **before** it.
