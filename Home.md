@@ -51,5 +51,4 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
   [records](records) and [SSE](sse).
 - **Cookbooks** — practical recipes; see the sidebar (start with [Basics](Cookbook%3A-basics)).
 
-Migrating from `heya/io` / `heya/io-node`? The feature parity map lives in the repo at
-`dev-docs/heya-io-parity.md`.
+Migrating from `heya/io` / `heya/io-node`? See the [feature parity map](Heya-io-parity).

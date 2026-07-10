@@ -10,6 +10,7 @@
 - [Getting started](Getting-started)
 - [Core API](Core-API)
 - [Requests & options](Requests-and-options)
+- [Heya-io parity](Heya-io-parity)
 
 **Concepts**
 

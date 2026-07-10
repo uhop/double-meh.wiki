@@ -14,6 +14,16 @@ const data = await io.get('https://api.example.com/x');
 `get`, `head`, `post`, `put`, `patch`, `delete` (+ `del` / `remove` aliases), `options` — as methods
 on `io` and as named ESM exports. Exotic verbs via `io.makeVerb('REPORT')`.
 
+**The DELETE aliases.** All three names — `io.delete`, `io.del`, `io.remove` — are the same verb.
+As a _method_ `delete` is unproblematic, but it cannot be a bare named ESM export
+(`import {delete}` is a syntax error), so the named exports are `del` and `remove`; both ship, pick
+whichever reads better and stay consistent:
+
+```js
+import {del, remove} from 'double-meh'; // named-import land
+await io.delete('/things/7'); // method land — all three are the same function
+```
+
 **Signature: `verb(url, data?, options?)`.**
 
 - `url` — a string, a `URL`, or an **options bag** (a reusable endpoint descriptor).
@@ -23,6 +33,15 @@ on `io` and as named ESM exports. Exotic verbs via `io.makeVerb('REPORT')`.
 
 For reads, `null`/`undefined` `data` → no query. For writes, `undefined` → no body, but **`null` is a
 valid JSON-`null` body**. See [Requests & options](Requests-and-options).
+
+**Query plus body on a write.** The positional `data` on a write is the body, so the query rides
+`options.query` — no tag functions or URL string-building needed (`heya/io` used a template-tag
+trick here; double-meh lowers it like every other intent):
+
+```js
+await io.post('/units', {name: 'unit-1'}, {query: {dept: deptId}});
+// → POST /units?dept=42 with the JSON body {"name":"unit-1"}
+```
 
 ## Return model — the method declares the shape
 

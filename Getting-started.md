@@ -16,7 +16,15 @@ import io from 'double-meh';
 ```
 
 CommonJS consumers on modern Node (≥ 20.19 / ≥ 22.12) can `require()` it directly via
-`require(esm)`; older CJS uses `await import('double-meh')`.
+`require(esm)` — the default instance is also a named export, so destructuring works:
+
+```js
+// CommonJS, modern Node
+const {io} = require('double-meh');
+
+// CommonJS, older Node — dynamic import from async code
+const {default: io} = await import('double-meh');
+```
 
 ## Your first request
 
@@ -42,6 +50,15 @@ await io.get(url); // → parsed data (the 99% path)
 await io.full.get(url); // → the full envelope {data, status, ok, headers, response, ...}
 await io.stream.get(url); // → a Web ReadableStream (the raw body)
 io.stream.put(url, {as: 'ndjson'}); // → a streaming {writable, readable, response} duplex
+```
+
+The namespaces compose rather than multiply: `io.full` answers "I need the metadata", `io.stream`
+answers "I need the raw body" — and when you need **both**, ask `io.full` for a streamed body:
+
+```js
+const envelope = await io.full.get(url, null, {stream: true});
+envelope.status; // metadata is here...
+envelope.data; // ...and data is the raw ReadableStream, undrained
 ```
 
 See [Core API](Core-API) for the full return model and [Streaming](Concepts%3A-streaming) for the last two.
