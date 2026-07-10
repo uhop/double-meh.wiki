@@ -19,6 +19,7 @@
 - [Response envelope](envelope)
 - [Events](events)
 - [Code‐forward](Concepts%3A-code-forward)
+- [Pluggable envelopes](Concepts%3A-pluggable-envelopes)
 
 **Services**
 
