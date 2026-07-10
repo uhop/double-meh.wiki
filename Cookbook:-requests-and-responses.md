@@ -159,6 +159,8 @@ const request = async fn => {
       if (error.status === 401 || error.status === 403) {
         location.assign('/login'); // expired or missing credentials
       }
+      // error.problem is the parsed error envelope even when a legacy service mislabels it
+      if (error.problem?.detail) showErrorBanner(error.problem.detail);
       throw error;
     }
     if (error instanceof io.FailedIO) {

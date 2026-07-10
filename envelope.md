@@ -53,7 +53,7 @@ Failures throw one of four classes exported as `io.IOError`, `io.FailedIO`, `io.
 - `IOError` — the base class; carries `.options`.
 - `FailedIO` — an `IOError`; transport/network failure. Adds `.response` (a `Response`, or `undefined` when none arrived).
 - `TimedOut` — a `FailedIO` whose message is `'Timed out'`; produced by the `timeout` option (milliseconds, implemented with `AbortSignal.timeout` composed with your `signal` via `AbortSignal.any`).
-- `BadStatus` — an `IOError` (not a `FailedIO`) thrown for a non-2xx response (unless `ignoreBadStatus`). It alone mixes in the full envelope shape — `.data`, `.status`, `.ok`, `.headers`, `.response`, and every lazy getter — so guard with `instanceof io.BadStatus` before reading them; `e.data` is the parsed body, typically `problem+json`.
+- `BadStatus` — an `IOError` (not a `FailedIO`) thrown for a non-2xx response (unless `ignoreBadStatus`). It alone mixes in the full envelope shape — `.data`, `.status`, `.ok`, `.headers`, `.response`, and every lazy getter — so guard with `instanceof io.BadStatus` before reading them; `e.data` is the parsed body, typically `problem+json`. **`e.problem`** is the parsed error envelope regardless of how the service labels it: `data` itself when the body decoded structured, else a JSON sniff of a string body (legacy services mislabel their envelopes), `undefined` when nothing parseable arrived. No schema is imposed — RFC 9457 is the blessed convention, not a requirement; XML and other legacy types plug in via `io.registerMime`, whose decode already runs on error bodies.
 
 User aborts are not errors of the library: they pass through as the platform `AbortError` — never wrapped, never retried. The named export `isAbort(error)` recognizes them (both `AbortError` and the `TimeoutError` of a raw `AbortSignal.timeout`).
 
@@ -65,8 +65,9 @@ try {
 } catch (e) {
   if (e instanceof io.BadStatus) {
     e.status; // 404
-    e.data; // parsed problem+json, e.g. {title: 'Nope'}
-    e.data.title; // 'Nope'
+    e.data; // the decoded body: parsed problem+json, or raw text from a legacy service
+    e.problem; // the parsed error envelope either way, e.g. {title: 'Nope'} — undefined if unparseable
+    e.problem?.title; // 'Nope'
   } else if (e instanceof io.TimedOut) {
     // took longer than 5s
   } else if (isAbort(e)) {
