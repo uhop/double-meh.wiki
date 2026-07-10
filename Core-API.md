@@ -106,8 +106,11 @@ per retry attempt, and `'ready'` after the [code-forward](Concepts%3A-code-forwa
 ## Instances
 
 The default export is the shared, fully-configured instance. `io.create()` returns an isolated
-instance with the same equipment (own registries, services, cache). `createIO()` (a named export)
-returns a **bare** pipeline — no transport, no services — for minimal builds that wire their own.
+instance with the same equipment (own registries, services, cache) and **none of the parent's
+configuration** — a clean slate. `createIO()` (a named export) returns a **bare** pipeline — no
+transport, no services — for minimal builds that wire their own. Error classes are shared across
+instances, so one `instanceof` catch serves them all. When to isolate vs configure the shared
+instance: [Cookbook: multiple APIs](Cookbook%3A-multiple-apis).
 
 ## Low-level helpers
 
