@@ -34,17 +34,25 @@ await io.put(url, feature, {as: 'geojson'});
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `data` (2nd arg, reads)    | query. An **object bag** (defined below) or a `URLSearchParams`; a **scalar** → raw query (`io.get(url, 123)` → `?123`); empty string / `null` / `undefined` → no query.                     |
 | `query`                    | explicit query bag — same shapes as above; the query on **any** verb (e.g. a POST with query params, where the 2nd arg is the body).                                                         |
-| `fields`, `sort`, `expand` | `string[]` → comma-joined query params (`?fields=a,b`).                                                                                                                                      |
+| `fields`, `sort`, `expand` | `string[]` → comma-joined query params (`?fields=a,b`) by default; an explicit `listSeparator` overrides.                                                                                    |
 | `page`                     | `{offset, limit}` or `{cursor}` → `?offset=40&limit=20` / `?cursor=…`. [io.paginate](helpers) follows pages for you.                                                                         |
 | `bust`                     | `true` or a param name → appends a uniquifying query parameter (`io-bust=<value>` by default) to defeat intermediary caches. Busted requests are never stored in [io.cache](services-cache). |
+| `listSeparator`            | how arrays serialize in the query: unset/`null` → repeated keys (the default); a string (`','`, `'\|'`, …) joins each list into one parameter. Set it per API via `io.defaults` (below).     |
 
 **The object bag, precisely:** a _shallow_ object — property names become query-parameter names, and
 values are stringified: numbers, strings, booleans, and any object with a custom `toString()` all
-work. An **array** of those comma-joins into a _single_ parameter — `{tags: ['new', 'sale']}` →
-`?tags=new,sale`, the same convention as `fields`/`sort`/`expand`. `null`/`undefined` values and
-empty arrays contribute nothing. Nested plain objects are **not** serialized (there is no `a[b]=c`
-convention — flatten first). Need repeated parameters (`?tag=new&tag=sale`)? Pass a
-`URLSearchParams` — it rides verbatim.
+work. An **array** of those serializes per `listSeparator`: by default (unset or `null`) it repeats
+the key — `{tags: ['new', 'sale']}` → `?tags=new&tags=sale`, ambiguity-free since a separator
+character inside an item cannot be confused with the separator; a string joins each list into a
+_single_ parameter — `listSeparator: ','` → `?tags=new,sale` (shorter URLs, one key to process;
+note `URLSearchParams` percent-encodes the separator on the wire, so a comma ships as `%2C` —
+servers decode before splitting). `null`/`undefined` values and empty arrays contribute nothing.
+Nested plain objects are **not** serialized (there is no `a[b]=c` convention — flatten first). A
+`URLSearchParams` always rides verbatim.
+
+An explicit `listSeparator` also governs `fields`/`sort`/`expand`; left unset, those keep their own
+protocol default of `','` (field names contain no separators, and `?fields=a,b` is their
+convention).
 
 ```js
 await io.get(
@@ -57,7 +65,7 @@ await io.get(
     bust: true // one-off uniquifier; never cached
   }
 );
-// → /products?q=lamp&inStock=true&tags=new,sale&fields=id,name,price&sort=-price&offset=40&limit=20&io-bust=…
+// → /products?q=lamp&inStock=true&tags=new&tags=sale&fields=id,name,price&sort=-price&offset=40&limit=20&io-bust=…
 
 await io.post('/units', {name: 'unit-1'}, {query: {dept: 42}}); // body AND query on a write
 ```
@@ -141,6 +149,27 @@ keys are a type error.
 ```js
 await io.get(url, null, {meta: {traceId}}); // read back in inspectors: options.meta.traceId
 ```
+
+## Per-API defaults — `io.defaults`
+
+Options like `listSeparator`, `accept`, or `timeout` are usually a property of the _API_, not of
+the call site. `io.defaults(match?, bag)` registers a scoped defaults bag — the **lowest** merge
+layer, applied when the request's raw URL matches, before the endpoint descriptor and the per-call
+options (which always win). `match` is the usual scoping convention — a URL prefix string, a
+`RegExp`, or a predicate; omit it for instance-global defaults. Matching bags accumulate in
+registration order (later wins); a bag never carries `url`.
+
+```js
+io.defaults('https://legacy.example.com/', {listSeparator: ',', timeout: 5000});
+io.defaults({accept: 'application/json'}); // unscoped: applies to every request
+
+// call sites stay trivial — the API's conventions are configured once
+await io.get('https://legacy.example.com/units', {tags: ['a', 'b']}); // → ?tags=a,b
+```
+
+Unlike [inspectors](Cookbook%3A-requests-and-responses), which see the _prepared request_ (URL
+already built), defaults join the options **before** the query is encoded and before cache/dedup
+keys are computed — so they can shape both.
 
 ## See also
 

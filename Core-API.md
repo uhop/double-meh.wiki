@@ -90,6 +90,9 @@ await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 - **Transports:** `io.registerTransport(name, fn)`, `io.defaultTransport` — see
   [fetch transport](transports-fetch).
 - **MIME registry:** `io.mimeTypes` — the mutable alias table behind the `as` option.
+- **Per-API defaults:** `io.defaults(match?, bag)` — scoped option defaults merged below the
+  endpoint descriptor and per-call options; see
+  [Requests & options](Requests-and-options#per-api-defaults--iodefaults).
 
 ## Events
 
@@ -108,7 +111,8 @@ returns a **bare** pipeline — no transport, no services — for minimal builds
 
 ## Low-level helpers
 
-`io.run(options)` (the raw pipeline, returns the envelope),
+`io.run(options)` (the raw pipeline, returns the envelope — takes fully-assembled options, so
+`io.defaults` bags are not applied),
 `io.toEnvelope(response, options)` (wrap a `Response` you already have),
 `io.makeKey(options)` / `io.buildUrl(options)` (see [keys & URLs](key)), `io.makeVerb(method)`.
 
