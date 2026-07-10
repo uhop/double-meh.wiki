@@ -79,6 +79,8 @@ await io.cache.remove(key => key.includes('draft')); // predicate
 
 An exact URL owns all of its accept variants — removing it evicts the JSON and the CSV entry alike (`io.update`'s invalidation relies on this).
 
+With the [invalidation channel](sw) installed, the string forms also propagate to other tabs (and a controlling service worker's shared tier); RegExp and predicate removals stay local.
+
 ## Clearing and sweeping
 
 `io.cache.clear()` drops everything. `io.cache.sweep()` deletes only expired entries — it is **app-called**, nothing runs it for you, so call it on your own schedule (e.g. an interval or idle callback).

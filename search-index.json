@@ -1340,7 +1340,7 @@
       "title": "Cache",
       "heading": "Invalidation with remove",
       "anchor": "invalidation-with-remove",
-      "text": "io.cache.remove(pattern) evicts by: an exact URL string, a trailing- prefix string, a RegExp tested against the stored key, a function (key) => boolean. await io.cache.remove('https://example.com/users/42'); // exact await io.cache.remove('https://example.com/users/'); // prefix await io.cache.remove(/\\/users\\//); // RegExp on the key await io.cache.remove(key => key.includes('draft')); // predicate An exact URL owns all of its accept variants — removing it evicts the JSON and the CSV entry alike (io.update's invalidation relies on this)."
+      "text": "io.cache.remove(pattern) evicts by: an exact URL string, a trailing- prefix string, a RegExp tested against the stored key, a function (key) => boolean. await io.cache.remove('https://example.com/users/42'); // exact await io.cache.remove('https://example.com/users/'); // prefix await io.cache.remove(/\\/users\\//); // RegExp on the key await io.cache.remove(key => key.includes('draft')); // predicate An exact URL owns all of its accept variants — removing it evicts the JSON and the CSV entry alike (io.update's invalidation relies on this). With the invalidation channel installed, the string forms also propagate to other tabs (and a controlling service worker's shared tier); RegExp and predicate removals stay local."
     },
     {
       "id": 167,
@@ -1706,12 +1706,20 @@
       "id": 212,
       "page": "sw",
       "title": "Service Worker integration",
-      "heading": "See also",
-      "anchor": "see-also",
-      "text": "bundle — client-side bundling and writeThrough. Events — the sw event rides the standard event surface. Cookbook: deduping & prefetch — the prefetch/adopt recipes. The fetch transport — the default transport and custom registration."
+      "heading": "Cross-tab invalidation",
+      "anchor": "cross-tab-invalidation",
+      "text": "installChannel(io) closes the invalidation loop: invalidate /users/42 in one tab and every tab drops it — with a service worker as the hub, or with a bare BroadcastChannel('io') when there is none. import io from 'double-meh'; import {installChannel} from 'double-meh/sw.js'; installChannel(io); // this now evicts in every tab (and a controlling SW's shared tier): await io.cache.remove('https://api.example.com/users/42'); How a removal travels: String patterns propagate — an exact URL or a trailing- prefix becomes a URL-prefix invalidation on the wire. A controlling SW receives io:invalidate, evicts its shared tier, and — when connected — broadcasts io:invalidated to every tab; with no connected SW the page broadcasts directly, so the cross-tab story works in the no-SW quadrant too. Key-space RegExp and predicate removals stay local — they match stored keys, not URLs, and don't translate to the wire. So does io.cache.clear(). Incoming invalidations evict quietly — the local eviction covers all accept variants of the matched URLs and never re-broadcasts, so there are no loops. Note the receiving side treats an exact URL as a prefix: possible over-eviction is just a cache miss. io.channel reports {name, active} and close() detaches everything (restores io.cache.remove, stops listening, closes the channel). Options: name (the channel, default 'io') and serviceWorker (injectable, as in installSW). On CLIs the channel is unrefed — it never holds the process open. installChannel composes with installSW but does not require it."
     },
     {
       "id": 213,
+      "page": "sw",
+      "title": "Service Worker integration",
+      "heading": "See also",
+      "anchor": "see-also",
+      "text": "cache — remove patterns and invalidation semantics. bundle — client-side bundling and writeThrough. Events — the sw event rides the standard event surface. Cookbook: deduping & prefetch — the prefetch/adopt recipes. The fetch transport — the default transport and custom registration."
+    },
+    {
+      "id": 214,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch transport",
@@ -1719,7 +1727,7 @@
       "text": "double-meh's one built-in transport wraps the platform fetch() and returns its Response unchanged. It is registered under the name fetch and installed as io.defaultTransport, so every request goes through it unless you select another. import io from 'double-meh'; // Uses the fetch transport by default — no configuration needed. const user = await io.get('https://api.example.com/users/1');"
     },
     {
-      "id": 214,
+      "id": 215,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "What it does",
@@ -1727,7 +1735,7 @@
       "text": "The transport receives a PreparedRequest ({url, method, headers, body, signal, ...}) plus the request context, and calls real fetch(request.url, init). double-meh's own method, headers, and body are always applied last, so they win over anything else; signal is set only when the request actually carries one. // Equivalent, low-level view of what the transport builds: // fetch(request.url, {method, headers, body, signal?}) const env = await io.full.get('https://api.example.com/x'); env.response; // the raw Response the transport returned"
     },
     {
-      "id": 215,
+      "id": 216,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Automatic duplex: 'half' for streams",
@@ -1735,7 +1743,7 @@
       "text": "When the request body is a ReadableStream, the transport sets duplex: 'half' on the fetch init automatically — required by the platform to stream an upload. const body = someReadableStream(); await io.put('https://api.example.com/upload', body); // transport adds duplex: 'half' because body.getReader is a function"
     },
     {
-      "id": 216,
+      "id": 217,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch option sub-bag",
@@ -1743,7 +1751,7 @@
       "text": "options.fetch is a RequestInit sub-bag: every field on it is spread into the fetch init before double-meh applies its own method/headers/body (and signal, when present). Use it to reach RequestInit knobs double-meh does not model directly. await io.get(url, data, { fetch: { credentials: 'include', mode: 'cors', redirect: 'manual', integrity: 'sha256-...', referrer: 'https://app.example.com/' } }); Because double-meh's fields are set last, method, headers, and body cannot be overridden through this bag (signal only wins when the request has one — a fetch: {signal} on a signal-less request passes through): // method stays 'GET' even though a stray method would be ignored here await io.get(url, null, {fetch: {credentials: 'include', mode: 'cors'}}); // -> fetch init: {credentials: 'include', mode: 'cors', method: 'GET', ...}"
     },
     {
-      "id": 217,
+      "id": 218,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Custom transports",
@@ -1751,7 +1759,7 @@
       "text": "Register your own transport with io.registerTransport(name, fn) and select it per request via options.transport. A transport is (request, ctx) => Promise ; ctx.options holds the resolved options (including ctx.options.fetch). io.registerTransport('logging', (request, ctx) => { console.log(request.method, request.url); return fetch(request.url, { method: request.method, headers: request.headers, body: request.body, signal: request.signal }); }); await io.get(url, null, {transport: 'logging'}); If options.transport names no registered transport, io.defaultTransport (the fetch transport) is used."
     },
     {
-      "id": 218,
+      "id": 219,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "See also",
@@ -1759,7 +1767,7 @@
       "text": "Core API Requests & options Response envelope Request keys & URLs"
     },
     {
-      "id": 219,
+      "id": 220,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "double-meh",
@@ -1767,7 +1775,7 @@
       "text": "[npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh double-meh is a modern, fetch-native HTTP I/O library for browsers and CLIs (Node, Bun, Deno) — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, defaults) so that use stays trivial: const person = await io.get(url). REST correctness — conditional writes, idempotency, problem+json, content negotiation — is a per-call one-liner, not a project. The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\". Why it might be for you: The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type — no resolveWithFullResponse-style flags. One envelope contract. {data, status, ok, headers, response} plus lazily-parsed validators, Link pagination, Retry-After, Server-Timing — and a thrown BadStatus carries the same shape, so error handling reads like success handling. Composable services. In-flight dedup and an app-governed cache (both on by default for GETs), verb-safety-aware retry, and a mock service that runs through the real pipeline — your tests need no server, and a mocked 503 really gets retried. Web-native streaming, both directions. Response streams, request streams, and {writable, readable, response} duplexes that drop straight into a stream-chain pipeline — plus parsed record iteration (JSONL / json-seq) and a reconnecting SSE client on top. Solid. Zero dependencies, ESM, bundled TypeScript typings, tested across Node, Bun, and Deno."
     },
     {
-      "id": 220,
+      "id": 221,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Examples",
@@ -1775,7 +1783,7 @@
       "text": "The everyday path — and the envelope when you need metadata: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); // parsed data const {data, etag} = await io.full.get('https://api.example.com/people/42'); Safe writes — the library lowers intent to the correct headers and refuses unsafe retries: // conditional update: If-Match from the read above; a lost race is a 412, not a lost write await io.put('https://api.example.com/people/42', {...data, email}, {ifMatch: etag}); // or the whole read → apply → conditional PUT loop, with 412 → re-read → retry built in await io.update('https://api.example.com/people/42', person => ({...person, email})); // effectively-once POST: one Idempotency-Key minted per logical op, reused across retries await io.post('https://api.example.com/orders', order, {idempotencyKey: true, retry: true}); Failures carry the envelope — problem+json is already parsed: try { await io.get('https://api.example.com/missing'); } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data?.detail); } Stream a request body up and the response back down through one duplex: const {writable, readable, response} = io.stream.put('https://api.example.com/bulk', {as: 'jsonl'}); source.pipeTo(writable); // request streams up const envelope = await response; // status/headers arrive before the body drains"
     },
     {
-      "id": 221,
+      "id": 222,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "The lay of the land",
@@ -1783,7 +1791,7 @@
       "text": "Verbs: get, head, post, put, patch, delete (+ del/remove), options — on the callable io, mirrored under io.full (envelopes) and io.stream (streams/duplexes). A reusable options bag makes an endpoint descriptor shared across verbs. Options lower intent: ifMatch, ifNoneMatch, idempotencyKey, accept, as, decode, timeout, retry, cache, track, bust, fields/sort/expand query builders — the full reference. Services: track (dedup + adopt), cache (TTL, 304 revalidation, pattern invalidation), retry (incl. polling), mock. Scope defaults per host with predicates, or isolate consumers entirely with io.create(). Code-forward: an inline prelude fires requests before the library loads; the library adopts them seamlessly — Concepts: code-forward. Extensible everywhere: transports, request/response inspectors (URL-scoped), data & MIME processors, lifecycle events."
     },
     {
-      "id": 222,
+      "id": 223,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Install",
@@ -1791,7 +1799,7 @@
       "text": "npm i double-meh ESM-only. CJS consumers can require('double-meh') on Node ≥ 20.19 (require(esm))."
     },
     {
-      "id": 223,
+      "id": 224,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Documentation",
@@ -1799,7 +1807,7 @@
       "text": "The canonical documentation lives in the project wiki — guides, concepts, cookbooks, and the per-module reference, with ranked search. Migrating from heya/io / heya/io-node? double-meh is their fetch-native successor — the feature parity map is in the repo at dev-docs/heya-io-parity.md."
     },
     {
-      "id": 224,
+      "id": 225,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Release history",
@@ -1807,7 +1815,7 @@
       "text": "1.0.0 The initial release."
     },
     {
-      "id": 225,
+      "id": 226,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "License",

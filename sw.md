@@ -86,8 +86,44 @@ default unless the SW side is reconfigured too. The page-side [storage backend](
 `cacheApiStorage` is a different animal — it stores decoded envelopes under synthetic keys and
 does not collide with the shared tier.
 
+## Cross-tab invalidation
+
+`installChannel(io)` closes the invalidation loop: invalidate `/users/42` in one tab and every
+tab drops it — with a service worker as the hub, or with a bare `BroadcastChannel('io')` when
+there is none.
+
+```js
+import io from 'double-meh';
+import {installChannel} from 'double-meh/sw.js';
+
+installChannel(io);
+
+// this now evicts in every tab (and a controlling SW's shared tier):
+await io.cache.remove('https://api.example.com/users/42');
+```
+
+How a removal travels:
+
+- **String patterns propagate** — an exact URL or a trailing-`*` prefix becomes a URL-prefix
+  invalidation on the wire. A controlling SW receives `io:invalidate`, evicts its shared tier,
+  and — when [connected](#the-hello-handshake) — broadcasts `io:invalidated` to every tab; with no
+  connected SW the page broadcasts directly, so the cross-tab story works in the no-SW quadrant
+  too.
+- **Key-space `RegExp` and predicate removals stay local** — they match stored keys, not URLs, and
+  don't translate to the wire. So does `io.cache.clear()`.
+- **Incoming invalidations evict quietly** — the local eviction covers all accept variants of the
+  matched URLs and never re-broadcasts, so there are no loops. Note the receiving side treats an
+  exact URL as a prefix: possible over-eviction is just a cache miss.
+
+`io.channel` reports `{name, active}` and `close()` detaches everything (restores
+`io.cache.remove`, stops listening, closes the channel). Options: `name` (the channel, default
+`'io'`) and `serviceWorker` (injectable, as in `installSW`). On CLIs the channel is `unref`ed —
+it never holds the process open. `installChannel` composes with `installSW` but does not require
+it.
+
 ## See also
 
+- [cache](services-cache) — `remove` patterns and invalidation semantics.
 - [bundle](bundle) — client-side bundling and `writeThrough`.
 - [Events](events) — the `sw` event rides the standard event surface.
 - [Cookbook: deduping & prefetch](Cookbook%3A-deduping-and-prefetch) — the prefetch/adopt recipes.
