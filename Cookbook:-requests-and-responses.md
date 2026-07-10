@@ -148,7 +148,7 @@ io.inspect.response((envelope, ctx) => {
 Wrap the verbs once and classify failures in a single place. All I/O failures extend `io.IOError`. `io.BadStatus` means the server answered with a non-2xx (it carries the full envelope — use `.status` / `.data`); `io.FailedIO` means the request never got an answer — offline, DNS, CORS, or a timeout (`io.TimedOut`, a `FailedIO` subclass). The original error is preserved on `.cause`. A user abort is never wrapped — it surfaces as the platform `AbortError`; test with the exported `isAbort(error)`.
 
 ```js
-import io, {isAbort} from 'double-meh';
+import {io, isAbort} from 'double-meh';
 
 const request = async fn => {
   try {

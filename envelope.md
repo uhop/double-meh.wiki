@@ -58,7 +58,7 @@ Failures throw one of four classes exported as `io.IOError`, `io.FailedIO`, `io.
 User aborts are not errors of the library: they pass through as the platform `AbortError` — never wrapped, never retried. The named export `isAbort(error)` recognizes them (both `AbortError` and the `TimeoutError` of a raw `AbortSignal.timeout`).
 
 ```js
-import io, {isAbort} from 'double-meh';
+import {io, isAbort} from 'double-meh';
 
 try {
   await io.get('https://api.example.com/missing', null, {timeout: 5000});
