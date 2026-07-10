@@ -54,6 +54,19 @@ Factories: `gzipEncoder(options)`, `deflateEncoder(options)` (standard `ZlibOpti
 
 Honoring is best-effort by construction: the platform `CompressionStream` pair has **no knobs at all** (the web standard takes only the format name), so the out-of-the-box `gzip`/`deflate` ignore nothing — they simply can't be parameterized. Passing `gzip`/`deflate` options to `installZlibEncoders` replaces them with parameterized `node:zlib` versions (CLI runtimes only).
 
+## The inline escape hatch
+
+`compress` also accepts an encoder **function** directly — `(source, options) => stream` — mirroring `decode: fn`. It runs one-off, without touching the registry, and since there is no name, **no `Content-Encoding` is set automatically**: the caller owns the header.
+
+```js
+await io.post('/bulk', bigPayload, {
+  compress: source => source.pipeThrough(new CompressionStream('gzip')),
+  headers: {'Content-Encoding': 'gzip'}
+});
+```
+
+Prefer named registry variants for anything used twice — configure at setup, select at call site.
+
 ## Body handling rules
 
 - A **buffered** body (a string, bytes, a `Blob`, a JSON-encoded object) is compressed to completion and sent as bytes — `Content-Length` stays known, and it works over HTTP/1.1 everywhere.
