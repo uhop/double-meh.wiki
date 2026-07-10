@@ -100,6 +100,30 @@ const blob = await io.get(imageUrl, null, {
 
 Note: malformed JSON on a JSON content-type throws `io.FailedIO` (the `SyntaxError` is on `.cause`, the response is attached); an empty body with a JSON content-type decodes to `undefined`.
 
+## Watch an upload
+
+`onUploadProgress(info)` mirrors the download side for the request body. A **stream** body meters per chunk as the transport pulls it (`lengthComputable: false` — the total is unknowable); a **buffered** body stays buffered (streaming it would break HTTP/1.1 and non-Chromium browsers) and reports one completion event when the response arrives.
+
+```js
+const upload = fileInput.files[0]; // a Blob: one event with loaded === total === blob.size
+await io.put('/media/avatar', upload, {
+  onUploadProgress: ({loaded, total, lengthComputable}) => {
+    if (lengthComputable) renderProgress(loaded / total);
+  }
+});
+
+// granular progress needs a stream body (CLI: any HTTP version; browsers: Chromium + HTTP/2)
+await io.post(
+  '/bulk',
+  {readable: makeReadable()},
+  {
+    onUploadProgress: ({loaded}) => renderBytes(loaded)
+  }
+);
+```
+
+The meter counts bytes handed to the transport, after compression; mock-served requests and cache hits report nothing.
+
 ## Post-process every response
 
 A response inspector receives the envelope and the request context. Use it to unwrap an envelope-in-an-envelope, normalize shapes, or record timing. Mutating `envelope.data` in place is enough.

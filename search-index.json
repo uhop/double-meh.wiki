@@ -554,12 +554,20 @@
       "id": 68,
       "page": "Cookbook:-requests-and-responses",
       "title": "Cookbook: Requests and responses",
+      "heading": "Watch an upload",
+      "anchor": "watch-an-upload",
+      "text": "onUploadProgress(info) mirrors the download side for the request body. A stream body meters per chunk as the transport pulls it (lengthComputable: false — the total is unknowable); a buffered body stays buffered (streaming it would break HTTP/1.1 and non-Chromium browsers) and reports one completion event when the response arrives. const upload = fileInput.files[0]; // a Blob: one event with loaded === total === blob.size await io.put('/media/avatar', upload, { onUploadProgress: ({loaded, total, lengthComputable}) => { if (lengthComputable) renderProgress(loaded / total); } }); // granular progress needs a stream body (CLI: any HTTP version; browsers: Chromium + HTTP/2) await io.post( '/bulk', {readable: makeReadable()}, { onUploadProgress: ({loaded}) => renderBytes(loaded) } ); The meter counts bytes handed to the transport, after compression; mock-served requests and cache hits report nothing."
+    },
+    {
+      "id": 69,
+      "page": "Cookbook:-requests-and-responses",
+      "title": "Cookbook: Requests and responses",
       "heading": "Post-process every response",
       "anchor": "post-process-every-response",
       "text": "A response inspector receives the envelope and the request context. Use it to unwrap an envelope-in-an-envelope, normalize shapes, or record timing. Mutating envelope.data in place is enough. io.inspect.response(envelope => { const body = envelope.data; if (body && typeof body === 'object' && 'result' in body) { envelope.data = body.result; // unwrap {result: ...} into the bare payload } }); io.inspect.response((envelope, ctx) => { for (const metric of envelope.serverTiming) { console.debug(ctx.key, metric.name, metric.dur); } });"
     },
     {
-      "id": 69,
+      "id": 70,
       "page": "Cookbook:-requests-and-responses",
       "title": "Cookbook: Requests and responses",
       "heading": "Centralize error handling",
@@ -567,7 +575,7 @@
       "text": "Wrap the verbs once and classify failures in a single place. All I/O failures extend io.IOError. io.BadStatus means the server answered with a non-2xx (it carries the full envelope — use .status / .data); io.FailedIO means the request never got an answer — offline, DNS, CORS, or a timeout (io.TimedOut, a FailedIO subclass). The original error is preserved on .cause. A user abort is never wrapped — it surfaces as the platform AbortError; test with the exported isAbort(error). import io, {isAbort} from 'double-meh'; const request = async fn => { try { return await fn(); } catch (error) { if (isAbort(error)) throw error; // the caller cancelled — not a failure if (error instanceof io.BadStatus) { if (error.status === 401 || error.status === 403) { location.assign('/login'); // expired or missing credentials } throw error; } if (error instanceof io.FailedIO) { showOfflineBanner(); // no response — treat as offline } throw error; } }; const user = await request(() => io.get('@api/users/1'));"
     },
     {
-      "id": 70,
+      "id": 71,
       "page": "Cookbook:-requests-and-responses",
       "title": "Cookbook: Requests and responses",
       "heading": "See also",
@@ -575,7 +583,7 @@
       "text": "Basics Caching Retries The fetch transport"
     },
     {
-      "id": 71,
+      "id": 72,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Cookbook: Retries",
@@ -583,7 +591,7 @@
       "text": "The retry service re-issues failed requests with exponential backoff — but only when it is safe to do so. It is attached by default and off until a request asks for retries. A retryable failure is a network error, a 5xx, or a 429."
     },
     {
-      "id": 72,
+      "id": 73,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Turn retries on",
@@ -591,7 +599,7 @@
       "text": "Set the retry option: true uses the configured default (io.retry.retries, 2), a number caps the extra attempts, and an object unlocks the full shape {retries, initDelay, force, nextDelay, continueRetries}. import io from 'double-meh'; // initial call + up to 3 retries const data = await io.get('https://api.example.com/flaky', null, {retry: 3}); // same thing, object form await io.get('https://api.example.com/flaky', null, {retry: {retries: 3}}); // defaults: up to io.retry.retries (2) retries await io.get('https://api.example.com/flaky', null, {retry: true});"
     },
     {
-      "id": 73,
+      "id": 74,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Verb-aware safety",
@@ -599,7 +607,7 @@
       "text": "Retries only fire for requests that are safe to repeat. GET, HEAD, OPTIONS, PUT, and DELETE are always retried. A bare POST is not — a network blip could mean the first attempt already succeeded, so blindly resending risks a duplicate. // not retried: repeating a POST could create two resources await io.post('https://api.example.com/orders', order, {retry: 3});"
     },
     {
-      "id": 74,
+      "id": 75,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Make a POST safely retryable",
@@ -607,7 +615,7 @@
       "text": "Give the server a way to deduplicate. idempotencyKey: true generates a UUID once and reuses it across every retry; a string uses your own key. (ifNoneMatch: '' also unlocks retries for create-if-absent POSTs.) await io.post('https://api.example.com/orders', order, { retry: 3, idempotencyKey: true // one Idempotency-Key header, reused on each attempt }); A PATCH becomes retryable with ifMatch or as: 'merge-patch'. To override the safety gate entirely, force it with retry: {force: true}; disable per request with retry: false."
     },
     {
-      "id": 75,
+      "id": 76,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Honor Retry-After",
@@ -615,7 +623,7 @@
       "text": "When a 429 or 503 carries a Retry-After header, the service waits exactly that long — seconds or an HTTP date — instead of using its own backoff. Every pause, Retry-After included, is clamped to io.retry.maxDelay (default 30 s), so a hostile or misconfigured server cannot stall you for an hour. await io.get('https://api.example.com/rate-limited', null, {retry: 5}); // a 429 with Retry-After: 2 pauses 2s before the next attempt"
     },
     {
-      "id": 76,
+      "id": 77,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Poll until done",
@@ -623,7 +631,7 @@
       "text": "continueRetries(response, attempt, options) decides from each response whether to go again. With retries: 0 it is a pure polling loop — the predicate alone drives it; with a positive retries it is bounded by that count. (The predicate sees responses, not network errors — those still follow the retries count.) // re-issue the GET while the server answers 202 Accepted const report = await io.get('https://api.example.com/reports/42', null, { retry: {retries: 0, initDelay: 1000, continueRetries: response => response.status === 202} });"
     },
     {
-      "id": 77,
+      "id": 78,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "A retried DELETE that 404s is a success",
@@ -631,7 +639,7 @@
       "text": "If a DELETE is retried and a later attempt returns 404, the resource is already gone — the service reports 204 No Content rather than surfacing the 404. const env = await io.full.delete('https://api.example.com/things/1', null, {retry: 3}); env.status; // 204 even if the retry saw a 404"
     },
     {
-      "id": 78,
+      "id": 79,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "Tune the backoff",
@@ -639,7 +647,7 @@
       "text": "initDelay sets the first pause (default 100 ms; use 0 in tests). nextDelay(delay, attempt, options) computes each subsequent pause — the default doubles it, capped at 5 s. Both can be set per request inside the retry object or globally on io.retry (which also holds retries and maxDelay). await io.get(url, null, {retry: {retries: 4, initDelay: 250}}); io.retry.initDelay = 200; io.retry.nextDelay = (delay, attempt) => Math.min(delay 2, 10000) + Math.random() 100; Note: an aborted request is never retried — an abort (yours or a timeout) always surfaces immediately. A request whose body is a ReadableStream is never retried either — the stream cannot be replayed."
     },
     {
-      "id": 79,
+      "id": 80,
       "page": "Cookbook:-retries",
       "title": "Cookbook: Retries",
       "heading": "See also",
@@ -647,7 +655,7 @@
       "text": "Basics Mocking Requests & responses Deduping & prefetch"
     },
     {
-      "id": 80,
+      "id": 81,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Cookbook: streaming pipelines",
@@ -655,7 +663,7 @@
       "text": "Cookbook: streaming pipelines"
     },
     {
-      "id": 81,
+      "id": 82,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Consume records without a pipeline",
@@ -663,7 +671,7 @@
       "text": "When you just need the records, skip the machinery — io.records parses JSONL / json-seq for you: for await (const user of io.records.get('https://api.example.com/users/export')) { process(user); }"
     },
     {
-      "id": 82,
+      "id": 83,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Subscribe to Server-Sent Events",
@@ -671,7 +679,7 @@
       "text": "io.sse is the push counterpart — parsed events, automatic reconnects, Last-Event-ID: for await (const event of io.sse('https://api.example.com/notifications')) { handle(JSON.parse(event.data)); } Everything below is the stream-chain layer — byte streams in and out of io.stream, with real pipeline processing in between. Recipes for streaming bodies and building processing pipes with stream-chain. Import its Web build, stream-chain/web. Background: Streaming."
     },
     {
-      "id": 83,
+      "id": 84,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Download a large response as a stream",
@@ -679,7 +687,7 @@
       "text": "const body = await io.stream.get('https://example.com/big.ndjson'); for await (const chunk of body) process(chunk); // Uint8Array chunks"
     },
     {
-      "id": 84,
+      "id": 85,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Download straight to a file (CLI)",
@@ -687,7 +695,7 @@
       "text": "import {Readable} from 'node:stream'; import {createWriteStream} from 'node:fs'; import {pipeline} from 'node:stream/promises'; const body = await io.stream.get(url); await pipeline(Readable.fromWeb(body), createWriteStream('out.bin'));"
     },
     {
-      "id": 85,
+      "id": 86,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Upload a file / stream",
@@ -695,7 +703,7 @@
       "text": "Pass a Web ReadableStream (a Blob/File in the browser, or Readable.toWeb(...) on the CLI) as the body — set the type with as: import {Readable} from 'node:stream'; import {createReadStream} from 'node:fs'; await io.put(url, Readable.toWeb(createReadStream('in.ndjson')), {as: 'ndjson'});"
     },
     {
-      "id": 86,
+      "id": 87,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Process a stream and upload the result",
@@ -703,7 +711,7 @@
       "text": "Build the pipe, then hand it to io.put — a chain ({readable}) works as the body directly: import {chain} from 'stream-chain/web'; import {jsonlParser, jsonlStringer} from 'stream-chain/web/jsonl'; const pipe = chain([ await io.stream.get(inputUrl), jsonlParser(), record => ((record.n += 1), record), jsonlStringer() ]); const {etag} = await io.full.put(outputUrl, pipe, {as: 'ndjson'});"
     },
     {
-      "id": 87,
+      "id": 88,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "Server-processing round-trip (mid-pipe io.stream.put)",
@@ -711,7 +719,7 @@
       "text": "Use io.stream.put (or .post / .patch) inside the chain when the server transforms your upload and streams a response back that you keep processing. It returns a duplex {writable, readable, response}: writable = request up, readable = response down. import {chain} from 'stream-chain/web'; import {jsonlParser, jsonlStringer} from 'stream-chain/web/jsonl'; import io from 'double-meh'; const pipe = chain([ await io.stream.get(inputUrl), // source jsonlParser(), jsonlStringer(), io.stream.put(processUrl, {as: 'ndjson'}), // upload → server → response streams on jsonlParser(), record => console.log('processed:', record) ]); A non-2xx from io.stream.put errors the readable (so it propagates down the pipe); keep a reference to the duplex and await its .response for status/headers, or pass {ignoreBadStatus: true} to stream the error body through."
     },
     {
-      "id": 88,
+      "id": 89,
       "page": "Cookbook:-streaming-pipelines",
       "title": "Cookbook: streaming pipelines",
       "heading": "See also",
@@ -719,7 +727,7 @@
       "text": "records · sse · Streaming · Core API · Requests & options"
     },
     {
-      "id": 89,
+      "id": 90,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Core API — io",
@@ -727,7 +735,7 @@
       "text": "The default export io is the whole library: a callable, the verbs, and the modifier namespaces (io.full, io.stream) and services (io.cache, io.track, …). import io from 'double-meh'; const data = await io.get('https://api.example.com/x');"
     },
     {
-      "id": 90,
+      "id": 91,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Verbs",
@@ -735,7 +743,7 @@
       "text": "get, head, post, put, patch, delete (+ del / remove aliases), options — as methods on io and as named ESM exports. Exotic verbs via io.makeVerb('REPORT'). Signature: verb(url, data?, options?). url — a string, a URL, or an options bag (a reusable endpoint descriptor). data — the frequent optional: the query for reads, the body for writes. options — the rare override bag (as, ifMatch, stream, cache, fetch, …), typed to exclude url. For reads, null/undefined data → no query. For writes, undefined → no body, but null is a valid JSON-null body. See Requests & options."
     },
     {
-      "id": 91,
+      "id": 92,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Return model — the method declares the shape",
@@ -743,7 +751,7 @@
       "text": "Call Returns ---------------------------------- ----------------------------------------------------------------------------------------------------- io.get(url) (any bare verb) the parsed data io.full.get(url) the full envelope {data, status, ok, headers, response, …} io.stream.get(url) a Web ReadableStream (GET-only) — see Streaming io.stream.put(url, opts) a streaming {writable, readable, response} duplex (also .post, .patch) io.records.get(url) an async iterable of parsed records (JSONL / json-seq; also .post) io.sse(url) an async iterable of Server-Sent Events, with reconnect io.head(url) / io.options(url) the full envelope (metadata verbs — no body, so data is undefined) The bare verb is the envelope's .data: io.get(url) ≡ (await io.full.get(url)).data. Options tune behavior, never the return type. In TypeScript the verbs are generic: io.get (url) → Promise , io.full.get (url) → Promise >; io.head / io.options return Promise ."
     },
     {
-      "id": 92,
+      "id": 93,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "The callable io and endpoint descriptors",
@@ -751,7 +759,7 @@
       "text": "io(options) is the low-level callable; the verbs are sugar. Because url may be an options bag, a reusable endpoint is natural — the bag is spread (never mutated), and the 3rd arg overrides it per call (scalars replace; headers/query merge per key; url stays from the 1st arg): const endpoint = {url: '/things/7', headers: {authorization: token}}; await io.get(endpoint); // GET with the auth header await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT"
     },
     {
-      "id": 93,
+      "id": 94,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Services & extensibility",
@@ -759,7 +767,7 @@
       "text": "io carries the services and the registration seams: Services: cache, track, retry, mock — each with .attach() / .detach() and per-request options (cache and track are on by default for GETs; pass cache: false / track: false to opt out). Inspectors: io.inspect.request(fn, match?) and io.inspect.response(fn, match?) rewrite requests / envelopes; match scopes the inspector to matching request URLs — a URL prefix string, a RegExp, or a predicate (url) => boolean. The registries (io.requestInspectors, io.responseInspectors) hold {fn, match} entries (see Cookbook: requests & responses). Processors: io.registerData(processor) (encode request bodies by type), io.registerMime(processor) (decode responses by content-type). Transports: io.registerTransport(name, fn), io.defaultTransport — see fetch transport. MIME registry: io.mimeTypes — the mutable alias table behind the as option."
     },
     {
-      "id": 94,
+      "id": 95,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Events",
@@ -767,7 +775,7 @@
       "text": "io.on(event, fn) / io.off(event, fn) / io.emit(event, ...args) — a tiny synchronous emitter (see events). The library emits: 'request' (request, ctx) when a network run starts, 'success' (envelope, ctx), 'failure' (error, ctx), 'retry' ({attempt, response, error}, ctx) per retry attempt, and 'ready' after the code-forward drain. io.inFlight counts active network runs. Note: a cache hit still runs the pipeline, so it emits request/success."
     },
     {
-      "id": 95,
+      "id": 96,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Instances",
@@ -775,7 +783,7 @@
       "text": "The default export is the shared, fully-configured instance. io.create() returns an isolated instance with the same equipment (own registries, services, cache). createIO() (a named export) returns a bare pipeline — no transport, no services — for minimal builds that wire their own."
     },
     {
-      "id": 96,
+      "id": 97,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "Low-level helpers",
@@ -783,7 +791,7 @@
       "text": "io.run(options) (the raw pipeline, returns the envelope), io.toEnvelope(response, options) (wrap a Response you already have), io.makeKey(options) / io.buildUrl(options) (see keys & URLs), io.makeVerb(method). Error classes ride on io too: io.IOError (the base), io.FailedIO, io.TimedOut, io.BadStatus, plus the isAbort(error) named export — see Response envelope."
     },
     {
-      "id": 97,
+      "id": 98,
       "page": "Core-API",
       "title": "Core API — io",
       "heading": "See also",
@@ -791,7 +799,7 @@
       "text": "Requests & options · Response envelope · Streaming Getting started"
     },
     {
-      "id": 98,
+      "id": 99,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Getting started",
@@ -799,7 +807,7 @@
       "text": "double-meh is a zero-dependency, ESM-only HTTP I/O library that works in browsers and on the CLI (Node · Bun · Deno)."
     },
     {
-      "id": 99,
+      "id": 100,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Install",
@@ -807,7 +815,7 @@
       "text": "npm i double-meh It ships ESM only. Import it in an ES module or a \"type\": \"module\" package: import io from 'double-meh'; CommonJS consumers on modern Node (≥ 20.19 / ≥ 22.12) can require() it directly via require(esm); older CJS uses await import('double-meh')."
     },
     {
-      "id": 100,
+      "id": 101,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Your first request",
@@ -815,7 +823,7 @@
       "text": "The default export io is everything. Bare verbs return the parsed body: const person = await io.get('https://api.example.com/people/42'); // ^ already-parsed JSON (or text) — not a Response Named exports are the same functions, if you prefer them: import {get, post, full, stream} from 'double-meh';"
     },
     {
-      "id": 101,
+      "id": 102,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "The four return modes",
@@ -823,7 +831,7 @@
       "text": "The method you call fixes what comes back — options never change the return type: await io.get(url); // → parsed data (the 99% path) await io.full.get(url); // → the full envelope {data, status, ok, headers, response, ...} await io.stream.get(url); // → a Web ReadableStream (the raw body) io.stream.put(url, {as: 'ndjson'}); // → a streaming {writable, readable, response} duplex See Core API for the full return model and Streaming for the last two."
     },
     {
-      "id": 102,
+      "id": 103,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Reads and writes",
@@ -831,7 +839,7 @@
       "text": "verb(url, data?, options?) — for reads data is the query, for writes it is the body: await io.get('/search', {q: 'cats', page: 2}); // → /search?q=cats&page=2 await io.post('/things', {name: 'Bob'}); // JSON body {\"name\":\"Bob\"} await io.put('/things/7', updated, {ifMatch: etag}); // conditional write"
     },
     {
-      "id": 103,
+      "id": 104,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Errors",
@@ -839,7 +847,7 @@
       "text": "A non-2xx response throws, and the error carries the same envelope shape: try { await io.get('/missing'); } catch (error) { if (error instanceof io.BadStatus) { console.log(error.status, error.data); // e.g. 404 and the parsed problem+json } }"
     },
     {
-      "id": 104,
+      "id": 105,
       "page": "Getting-started",
       "title": "Getting started",
       "heading": "Next",
@@ -847,7 +855,7 @@
       "text": "Core API · Requests & options · Streaming Recipes: Basics and the rest of the cookbook (sidebar)."
     },
     {
-      "id": 105,
+      "id": 106,
       "page": "Home",
       "title": "double-meh",
       "heading": "double-meh",
@@ -855,7 +863,7 @@
       "text": "[![Node.js CI][node-ci-img]][node-ci-url] [![NPM version][npm-img]][npm-url] [npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh [node-ci-img]: https://github.com/uhop/double-meh/actions/workflows/tests.yml/badge.svg [node-ci-url]: https://github.com/uhop/double-meh/actions/workflows/tests.yml double-meh is a modern, fetch-native, ESM HTTP I/O library for browsers and CLIs — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, encoders) so that use stays trivial: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\"."
     },
     {
-      "id": 106,
+      "id": 107,
       "page": "Home",
       "title": "double-meh",
       "heading": "Search",
@@ -863,7 +871,7 @@
       "text": "🔍 Search this wiki — ranked, deep-linked search via wiki-search; install the bookmarklet to search in place. Fallback: GitHub wiki search."
     },
     {
-      "id": 107,
+      "id": 108,
       "page": "Home",
       "title": "double-meh",
       "heading": "Highlights",
@@ -871,7 +879,7 @@
       "text": "The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type. One envelope contract — returned by io.full. and carried by a thrown BadStatus (error.status, error.data). Composable services — cache and track (dedup + prefetch), both on by default for GETs, retry (verb-aware), mock — in a priority onion. Web-native streaming — io.stream.get for streamed responses and the io.stream.put/post/patch request/response duplexes that drop straight into a stream-chain pipeline; parsed record iteration (JSONL / json-seq) and a reconnecting SSE client on top. REST-correctness built in — conditional writes, idempotency keys, problem+json, content negotiation, query builders. Zero dependencies. ESM. Browser · Node · Bun · Deno."
     },
     {
-      "id": 108,
+      "id": 109,
       "page": "Home",
       "title": "double-meh",
       "heading": "Start here",
@@ -879,7 +887,7 @@
       "text": "Getting started — install and your first requests. Core API — verbs, the callable io, io.full, io.stream, the return model. Requests & options — the full option reference. Streaming — stream, io.stream.get, the write duplexes, plus records and SSE. Cookbooks — practical recipes; see the sidebar (start with Basics). Migrating from heya/io / heya/io-node? The feature parity map lives in the repo at dev-docs/heya-io-parity.md."
     },
     {
-      "id": 109,
+      "id": 110,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Requests & options",
@@ -887,7 +895,7 @@
       "text": "Every call is verb(url, data?, options?). url is a string, a URL, or an options bag; data is the query (reads) or body (writes); options is the override bag below. Args merge with a small deep merge — scalars replace, headers/query merge per key, url is pinned to the 1st arg. await io.put(endpoint, body, {as: 'json', ifMatch: etag, retry: true});"
     },
     {
-      "id": 110,
+      "id": 111,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Body & content type",
@@ -895,7 +903,7 @@
       "text": "Option Meaning ------------------------ ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- data (2nd arg, writes) request body. An object → JSON; a string/Blob/File/FormData/URLSearchParams/ArrayBuffer/ReadableStream → sent as-is; a {readable, writable} duplex streams its readable side; null → JSON null. On a DELETE the positional arg is still the query, but an explicit options.data is sent as the body (escape hatch for APIs like Elasticsearch). as Content-Type shorthand — set only when a body exists. Aliases resolve through the mutable io.mimeTypes registry (json, ndjson/jsonl → application/x-ndjson, text, csv, form, octet, html, xml, merge-patch, json-patch); a full media-type string (with /) passes through verbatim. An explicit headers['content-type'] always wins. headers extra request headers: a plain dict (values may be string or string[]) or a platform Headers instance. compress compress the request body and set Content-Encoding: an encoder name from io.encoders (gzip/deflate built in; br/zstd via the opt-in zlib module) or true for gzip. Bodyless requests ignore it — see compression encoders. io.mimeTypes.geojson = 'application/geo+json'; // register your own await io.put(url, feature, {as: 'geojson'});"
     },
     {
-      "id": 111,
+      "id": 112,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Query (reads)",
@@ -903,7 +911,7 @@
       "text": "Option Meaning -------------------------- -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- data (2nd arg, reads) query. An object or a URLSearchParams → param bag; a scalar → raw query (io.get(url, 123) → ?123); empty string / null / undefined → no query. query explicit query bag — an object or a URLSearchParams (use when the 2nd arg is a body, e.g. a POST with query params). fields, sort, expand string[] → comma-joined query params (?fields=a,b). page {offset, limit} or {cursor} → ?offset=40&limit=20 / ?cursor=…. io.paginate follows pages for you. bust true or a param name → appends a uniquifying query parameter (io-bust= by default) to defeat intermediary caches. Busted requests are never stored in io.cache. See keys & URLs for URL building."
     },
     {
-      "id": 112,
+      "id": 113,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Conditional writes & idempotency",
@@ -911,15 +919,15 @@
       "text": "Option Meaning ---------------- ----------------------------------------------------------------------------------------------------- ifMatch If-Match header (optimistic concurrency). ifNoneMatch If-None-Match header ('' = create-only; an ETag = cache revalidation). idempotencyKey true → a generated UUID (stable across retries), or a string you supply → Idempotency-Key header. For read-modify-write with automatic 412 conflict-retry, use io.update."
     },
     {
-      "id": 113,
+      "id": 114,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Response",
       "anchor": "response",
-      "text": "Option Meaning -------------------- ------------------------------------------------------------------------------------------------------------------------------------ stream true → the bare body is the raw ReadableStream (see Streaming). accept the Accept header (defaults to application/json). decode force response parsing: 'json' / 'text' / 'blob' / 'arrayBuffer' / 'formData', or a function (response, options) => any. onDownloadProgress (info) => void, info = {loaded, total, lengthComputable} — fires as response bytes arrive (buffered and streamed reads alike). ignoreBadStatus do not throw on a non-2xx; the envelope is returned as-is. Malformed JSON on a JSON content-type throws FailedIO (the SyntaxError on .cause, the response attached); an empty body with a JSON content-type decodes to undefined."
+      "text": "Option Meaning -------------------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- stream true → the bare body is the raw ReadableStream (see Streaming). accept the Accept header (defaults to application/json). decode force response parsing: 'json' / 'text' / 'blob' / 'arrayBuffer' / 'formData', or a function (response, options) => any. onDownloadProgress (info) => void, info = {loaded, total, lengthComputable} — fires as response bytes arrive (buffered and streamed reads alike). onUploadProgress same shape — meters request-body bytes handed to the transport (post-compression, real wire only). Stream bodies fire per chunk; a buffered body gets one completion event when the response arrives (fetch has no granular upload progress for buffered sends); FormData/URLSearchParams report nothing. ignoreBadStatus do not throw on a non-2xx; the envelope is returned as-is. Malformed JSON on a JSON content-type throws FailedIO (the SyntaxError on .cause, the response attached); an empty body with a JSON content-type decodes to undefined."
     },
     {
-      "id": 114,
+      "id": 115,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Services",
@@ -927,7 +935,7 @@
       "text": "Cache and track are on by default for GETs — the flags below opt out or tune them; they never apply to other verbs. Option Meaning ------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- cache false opts out; {ttl} overrides io.cache.defaultTtl (5 min). GET-only, never for stream: true or bust requests — see cache. track false opts out of dedup; 'wait' registers interest without firing — a later real request resolves it (throws a TypeError on a non-GET). GET-only — track: true on a non-GET does nothing; streams are never tracked. See track. retry true (defaults) / a number (max retries) / {retries, initDelay, force, nextDelay, continueRetries} — see retry. mock false opts a request out of mocking — see mock."
     },
     {
-      "id": 115,
+      "id": 116,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Transport & fetch",
@@ -935,7 +943,7 @@
       "text": "Option Meaning ----------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- signal an AbortSignal to cancel the request. Aborts surface as the platform AbortError — never wrapped, never retried. timeout milliseconds; on expiry the request rejects with TimedOut (composed with your signal via AbortSignal.any). See Response envelope. transport name of a registered transport (default: fetch). fetch a RequestInit sub-bag spread into the underlying fetch() — {fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}. double-meh's own method/headers/body/signal always win. See fetch transport."
     },
     {
-      "id": 116,
+      "id": 117,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "Custom data",
@@ -943,7 +951,7 @@
       "text": "meta — a free-form Record bag for your own per-request data; inspectors and services see it on options.meta. The Options type has no index signature, so unknown top-level keys are a type error."
     },
     {
-      "id": 117,
+      "id": 118,
       "page": "Requests-and-options",
       "title": "Requests & options",
       "heading": "See also",
@@ -951,7 +959,7 @@
       "text": "Core API · Response envelope · Streaming · keys & URLs"
     },
     {
-      "id": 118,
+      "id": 119,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "Bundle transport",
@@ -959,7 +967,7 @@
       "text": "Batches eligible GETs into one PUT to a bundler endpoint and transparently unbundles the combined response — each request keeps its own promise, cache entry, ETag/304 revalidation, and error. The win is compression locality (many small responses share one compression window; measured 40–48% fewer bytes on bursts of small JSON) plus cross-origin aggregation no HTTP/2 connection can do. Off by default: bundling needs a server counterpart. import io from 'double-meh'; io.bundle.url = '/bundle'; // the bundler endpoint (a separate server component) // join the default window (20ms): a burst rides one PUT const [user, config] = await Promise.all([ io.get('/api/me', null, {bundle: true}), io.get('/api/config', null, {bundle: true}) ]); Enable it wholesale with a predicate instead of per request: io.bundle.theDefault = options => … (the per-request bundle: option always wins)."
     },
     {
-      "id": 119,
+      "id": 120,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "Named bundles — no window, no waiting",
@@ -967,7 +975,7 @@
       "text": "A string names a bundle that collects until you flush it — the synchronous-burst case pays zero window delay: const parts = [ io.get('/api/orders', null, {bundle: 'dash'}), io.get('/api/alerts', null, {bundle: 'dash'}) ]; await io.bundle.flush('dash'); // sends now; resolves after the response is unpacked A forgotten flush is not a hang: named bundles auto-flush after io.bundle.maxWait (default 500ms). Manual lists in one shot: io.bundle.submit(['/api/a', '/api/b']) returns the array of promises."
     },
     {
-      "id": 120,
+      "id": 121,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "Configuration",
@@ -975,7 +983,7 @@
       "text": "Knob Default Meaning -------------- ------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- url '' The default bundler endpoint; bundling is inert until set. waitTime 20 Auto-flush window of the default bundle, ms. maxSize 20 A window reaching this flushes immediately; larger flushes chunk. minSize 2 Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip. maxWait 500 Safety auto-flush for named bundles, ms. writeThrough false Also write parts into the Cache API (a cache name, or true for \"io-shared\" — the SW integration shared tier) so a service worker can serve them to unadorned fetch(). Multiple bundlers select by URL: io.bundle.register({url: '/api-bundle', match: '/api/'}) — match is a prefix, RegExp, or predicate; first match wins, io.bundle.url is the catch-all."
     },
     {
-      "id": 121,
+      "id": 122,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "What is (and isn't) bundled",
@@ -983,7 +991,7 @@
       "text": "GET only; streaming (io.stream, records, SSE) and bust requests never bundle; a custom transport opts out. Identical in-flight GETs collapse into a single part (track-key dedup), and cache hits never enter a window at all — only true misses ride the bundle. Per-request bundle: false exempts a request (the bundle's own PUT uses it internally). Everything composes: auth inspectors enrich the bundle PUT like any request, io.inFlight/events count logical requests, a failed PUT rejects every waiter with a FailedIO (cause attached), a bundler-side per-part failure (synthetic: true) becomes that caller's FailedIO, and a genuine upstream 4xx/5xx part throws the usual BadStatus with the parsed body."
     },
     {
-      "id": 122,
+      "id": 123,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "Bundles from any endpoint",
@@ -991,7 +999,7 @@
       "text": "The unbundler keys on the response MIME type (application/vnd.double-meh.bundle+json), not on the endpoint — any response shaped as a bundle is unpacked: parts with waiters resolve them; unclaimed parts are treated as prefetches and adopt-seeded into the cache for future requests. Pair with io.bundle.fly(['/api/x']) to hold a promise for a part you expect some endpoint to push."
     },
     {
-      "id": 123,
+      "id": 124,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "The wire format (v1)",
@@ -999,7 +1007,7 @@
       "text": "Request application/vnd.double-meh.bundle-request+json, response application/vnd.double-meh.bundle+json; envelopes {v: 1, parts: [...]} correlated by client-assigned id, parts echoing their url. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (isUrlAcceptable allow-list, header handling, synthetic failures), lives in the design record; the reference implementation is the bundle route of the test-server fixtures plugin."
     },
     {
-      "id": 124,
+      "id": 125,
       "page": "bundle",
       "title": "Bundle transport",
       "heading": "See also",
@@ -1007,7 +1015,7 @@
       "text": "Caching cookbook Code-forward Requests & options Compression encoders"
     },
     {
-      "id": 125,
+      "id": 126,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "Compression encoders",
@@ -1015,7 +1023,7 @@
       "text": "Request-side body compression: compress: 'gzip' (or true) compresses the outgoing body and sets Content-Encoding. The response side needs nothing — fetch decompresses gzip/br/zstd responses natively on every platform, and the browser owns Accept-Encoding. import io from 'double-meh'; await io.post('/bulk', bigPayload, {compress: 'gzip'}); // Content-Encoding: gzip await io.put('/doc/42', doc, {compress: true}); // true = gzip"
     },
     {
-      "id": 126,
+      "id": 127,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "The registry",
@@ -1023,7 +1031,7 @@
       "text": "io.encoders maps an encoder name to a function (source: ReadableStream, options) => ReadableStream (async allowed). Out of the box it holds gzip and deflate, built on the standard CompressionStream — available everywhere, browsers included. Add your own by assignment: io.encoders.identity = source => source; // a (pointless) custom encoder await io.post('/x', data, {compress: 'identity'}); An unknown name throws a TypeError naming the encoder."
     },
     {
-      "id": 127,
+      "id": 128,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "br and zstd (CLI)",
@@ -1031,7 +1039,7 @@
       "text": "Brotli and zstandard compressors live in node:zlib, so they ship as an opt-in module — keeping node: references out of browser bundles (the same pattern as the SQLite storage backend): import io from 'double-meh'; import {installZlibEncoders} from 'double-meh/encoders/zlib.js'; await installZlibEncoders(io); // registers br; zstd where the runtime ships it await io.post('/bulk', bigPayload, {compress: 'br'}); Works on Node, Bun, and Deno. br always registers (brotli quality defaults to 5 — the on-the-fly convention; the zlib default of 11 is for static assets). zstd is feature-detected (zlib.createZstdCompress) and simply absent where the runtime lacks it."
     },
     {
-      "id": 128,
+      "id": 129,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "Parameterizing encoders",
@@ -1039,7 +1047,7 @@
       "text": "Compression parameters are set at registration, not per request — pick a policy once, name it, and select it by name at call sites. Two mechanisms, both riding node:zlib options verbatim: // 1. configure the default registrations await installZlibEncoders(io, {br: {quality: 7}, zstd: {level: 10}}); // 2. factories — register named variants for distinct policies import {brotliEncoder, gzipEncoder} from 'double-meh/encoders/zlib.js'; io.encoders.brMax = await brotliEncoder({quality: 11}); // static-asset grade io.encoders.gzipFast = await gzipEncoder({level: 1}); // cheap telemetry uploads await io.post('/telemetry', batch, {compress: 'gzipFast'}); Factories: gzipEncoder(options), deflateEncoder(options) (standard ZlibOptions — level, memLevel, strategy, …), brotliEncoder(options) (quality is sugar for params[BROTLIPARAMQUALITY]; explicit params win), zstdEncoder(options) (level is sugar for params[ZSTDccompressionLevel]; throws where the runtime ships no zstd). Honoring is best-effort by construction: the platform CompressionStream pair has no knobs at all (the web standard takes only the format name), so the out-of-the-box gzip/deflate ignore nothing — they simply can't be parameterized. Passing gzip/deflate options to installZlibEncoders replaces them with parameterized node:zlib versions (CLI runtimes only)."
     },
     {
-      "id": 129,
+      "id": 130,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "The inline escape hatch",
@@ -1047,7 +1055,7 @@
       "text": "compress also accepts an encoder function directly — (source, options) => stream — mirroring decode: fn. It runs one-off, without touching the registry, and since there is no name, no Content-Encoding is set automatically: the caller owns the header. await io.post('/bulk', bigPayload, { compress: source => source.pipeThrough(new CompressionStream('gzip')), headers: {'Content-Encoding': 'gzip'} }); Prefer named registry variants for anything used twice — configure at setup, select at call site."
     },
     {
-      "id": 130,
+      "id": 131,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "Body handling rules",
@@ -1055,7 +1063,7 @@
       "text": "A buffered body (a string, bytes, a Blob, a JSON-encoded object) is compressed to completion and sent as bytes — Content-Length stays known, and it works over HTTP/1.1 everywhere. A stream body ({readable} chains, io.stream duplexes) is compressed streaming — bytes flow through the encoder as they are produced. A bodyless request (GET et al.) ignores compress entirely. FormData / URLSearchParams bodies throw: their wire encoding (multipart boundaries, form encoding) belongs to the transport, and pre-consuming them would corrupt it. Compression runs before user-registered request inspectors, so a body-signing inspector (say SigV4) sees the final compressed bytes. The server must accept compressed requests — Content-Encoding on a request is a contract with your API, not something HTTP negotiates automatically."
     },
     {
-      "id": 131,
+      "id": 132,
       "page": "encoders",
       "title": "Compression encoders",
       "heading": "See also",
@@ -1063,7 +1071,7 @@
       "text": "Requests & options Core API Storage backends Streaming"
     },
     {
-      "id": 132,
+      "id": 133,
       "page": "envelope",
       "title": "Response envelope",
       "heading": "Response envelope",
@@ -1071,7 +1079,7 @@
       "text": "Every io.full. call resolves to an envelope: the parsed body plus the status, headers, and the raw Response. The same shape is mixed into thrown BadStatus errors, so a failed request is inspected exactly like a successful one. import io from 'double-meh'; const env = await io.full.get('https://api.example.com/users/1'); env.data; // parsed body env.status; // 200 env.ok; // true"
     },
     {
-      "id": 133,
+      "id": 134,
       "page": "envelope",
       "title": "Response envelope",
       "heading": "Eager core",
@@ -1079,7 +1087,7 @@
       "text": "Four fields plus the raw response are set immediately: data — the decoded body (JSON parsed for application/json and +json content types, else text; undefined for HEAD/OPTIONS, 204, or empty bodies). Malformed JSON throws FailedIO with the SyntaxError on .cause; the decode option forces another parse mode (see Requests & options). status — the numeric HTTP status. ok — the Response.ok boolean. headers — a plain header dict (lower-cased keys; set-cookie collected into an array). response — the untouched Response for anything not modelled here. const env = await io.full.get(url); if (env.ok) console.log(env.status, env.headers['content-type'], env.data);"
     },
     {
-      "id": 134,
+      "id": 135,
       "page": "envelope",
       "title": "Response envelope",
       "heading": "Lazy header getters",
@@ -1087,7 +1095,7 @@
       "text": "The rest are lazy getters that parse a header on access, so you only pay for what you read: etag — the raw ETag, or undefined. weak — true when the ETag is weak (W/\"...\"). lastModified — a Date from Last-Modified, or undefined. location — Location resolved to an absolute URL against the response URL. links — parsed Link header as {rel: url}. contentType — the raw Content-Type, or undefined. retryAfter — Retry-After as a number of seconds, or a Date, or undefined. serverTiming — Server-Timing as an array of {name, dur?, desc?}. const env = await io.full.post('https://api.example.com/things', {name: 'Bob'}); env.status; // 201 env.location; // 'https://api.example.com/things/7' (resolved absolute) env.etag; // '\"v1\"' or undefined"
     },
     {
-      "id": 135,
+      "id": 136,
       "page": "envelope",
       "title": "Response envelope",
       "heading": "Errors carry the envelope",
@@ -1095,7 +1103,7 @@
       "text": "Failures throw one of four classes exported as io.IOError, io.FailedIO, io.TimedOut, and io.BadStatus (also importable by name). IOError is the base — it extends Error and carries .options; every wrap preserves the original error on .cause. IOError — the base class; carries .options. FailedIO — an IOError; transport/network failure. Adds .response (a Response, or undefined when none arrived). TimedOut — a FailedIO whose message is 'Timed out'; produced by the timeout option (milliseconds, implemented with AbortSignal.timeout composed with your signal via AbortSignal.any). BadStatus — an IOError (not a FailedIO) thrown for a non-2xx response (unless ignoreBadStatus). It alone mixes in the full envelope shape — .data, .status, .ok, .headers, .response, and every lazy getter — so guard with instanceof io.BadStatus before reading them; e.data is the parsed body, typically problem+json. User aborts are not errors of the library: they pass through as the platform AbortError — never wrapped, never retried. The named export isAbort(error) recognizes them (both AbortError and the TimeoutError of a raw AbortSignal.timeout). import io, {isAbort} from 'double-meh'; try { await io.get('https://api.example.com/missing', null, {timeout: 5000}); } catch (e) { if (e instanceof io.BadStatus) { e.status; // 404 e.data; // parsed problem+json, e.g. {title: 'Nope'} e.data.title; // 'Nope' } else if (e instanceof io.TimedOut) { // took longer than 5s } else if (isAbort(e)) { // cancelled by your own signal } } Pass ignoreBadStatus: true to receive the envelope instead of a throw on non-2xx."
     },
     {
-      "id": 136,
+      "id": 137,
       "page": "envelope",
       "title": "Response envelope",
       "heading": "See also",
@@ -1103,7 +1111,7 @@
       "text": "Core API The fetch transport Requests & options Request keys & URLs"
     },
     {
-      "id": 137,
+      "id": 138,
       "page": "events",
       "title": "Events",
       "heading": "Events",
@@ -1111,7 +1119,7 @@
       "text": "double-meh's core carries a tiny synchronous event emitter — no separate module, no install step. You register string-keyed listeners with io.on, remove them with io.off, and dispatch with io.emit. All three are chainable and return io. The library uses it to report the request life cycle ('request', 'success', 'failure', 'retry', 'ready'), and you can emit your own events through it too. import io from 'double-meh'; io.on('failure', (error, ctx) => console.error(ctx.options.url, error)); io.on('success', envelope => console.log(envelope.status));"
     },
     {
-      "id": 138,
+      "id": 139,
       "page": "events",
       "title": "Events",
       "heading": "io.on(event, fn)",
@@ -1119,7 +1127,7 @@
       "text": "Subscribe fn to event. The same function may be registered more than once (it will be called once per registration). Returns io, so calls chain. io.on('ready', () => console.log('ready')).on('failure', err => console.error(err));"
     },
     {
-      "id": 139,
+      "id": 140,
       "page": "events",
       "title": "Events",
       "heading": "io.off(event, fn)",
@@ -1127,7 +1135,7 @@
       "text": "Unsubscribe. Removes the first registration matching fn for event by identity — so keep a reference to the exact function you passed to on. Unknown events and unknown functions are silently ignored. Returns io. const handler = payload => console.log(payload); io.on('update', handler); io.off('update', handler); // must be the same reference"
     },
     {
-      "id": 140,
+      "id": 141,
       "page": "events",
       "title": "Events",
       "heading": "io.emit(event, ...args)",
@@ -1135,7 +1143,7 @@
       "text": "Dispatch event synchronously, forwarding every extra argument to each listener in registration order. Listeners run over a snapshot of the list, so a handler may safely on/off during dispatch without affecting the current pass. Returns io. io.on('progress', (loaded, total) => { console.log(${loaded}/${total}); }); io.emit('progress', 512, 1024); // logs \"512/1024\""
     },
     {
-      "id": 141,
+      "id": 142,
       "page": "events",
       "title": "Events",
       "heading": "Life-cycle events",
@@ -1143,7 +1151,7 @@
       "text": "Every run reports itself: 'request' — (request, ctx) when a run starts; request is the prepared request, ctx.options the resolved options. 'success' — (envelope, ctx) when a run produces an envelope. 'failure' — (error, ctx) when a run throws (including BadStatus). 'retry' — ({attempt, response, error}, ctx) before each attempt of the retry service; one of response / error is set depending on what triggered the retry. A cache hit still runs the pipeline, so it emits 'request' and 'success' like a network call. Deduplicated followers of a tracked GET share the leader's single run — one 'request'/'success' pair, not one per caller. io.inFlight counts the currently active runs — handy for a global spinner: const spin = () => showSpinner(io.inFlight > 0); io.on('request', spin).on('success', spin).on('failure', spin);"
     },
     {
-      "id": 142,
+      "id": 143,
       "page": "events",
       "title": "Events",
       "heading": "The 'ready' event",
@@ -1151,7 +1159,7 @@
       "text": "'ready' fires once during code-forwarding startup (installCodeForward), after any server-injected doubleMeh prelude — queued setup callbacks, in-flight requests, and pre-arrived responses — has been drained. Use it to run code that depends on that handoff being complete. io.on('ready', () => { // prelude drained; safe to issue follow-up requests io.get('/api/session'); });"
     },
     {
-      "id": 143,
+      "id": 144,
       "page": "events",
       "title": "Events",
       "heading": "Custom events",
@@ -1159,7 +1167,7 @@
       "text": "Beyond the wired names above, the emitter is yours: pick any other event name and use io as a lightweight app-wide bus. io.on('auth:expired', () => io.get('/api/refresh')); // elsewhere, e.g. from a response inspector io.emit('auth:expired');"
     },
     {
-      "id": 144,
+      "id": 145,
       "page": "events",
       "title": "Events",
       "heading": "See also",
@@ -1167,7 +1175,7 @@
       "text": "Core API Retry Helpers Code forwarding"
     },
     {
-      "id": 145,
+      "id": 146,
       "page": "helpers",
       "title": "Helpers",
       "heading": "Helpers",
@@ -1175,7 +1183,7 @@
       "text": "Higher-level glue built on the core verbs: io.update turns a read-modify-write into a safe conditional PUT with automatic conflict retry, io.paginate iterates a paged collection row by row, and io.getByIds batch-reads a set of ids in one request. import io from 'double-meh'; // bump a counter without clobbering a concurrent writer const updated = await io.update('https://example.com/u/1', cur => ({ ...cur, n: cur.n + 1 })); // walk a paged collection as if it were one list for await (const product of io.paginate('/products', {category: 'audio'})) { render(product); } // one request for a hand-picked set of ids const selection = await io.getByIds('/products/by-ids', ['ap-31', 'ap-77']);"
     },
     {
-      "id": 146,
+      "id": 147,
       "page": "helpers",
       "title": "Helpers",
       "heading": "io.update(target, fn, options?)",
@@ -1183,7 +1191,7 @@
       "text": "An optimistic-concurrency read-modify-write. update: GETs the current representation with its envelope (cache bypassed), capturing the ETag. Calls fn(data) to produce the next value (fn may be async). If fn returns undefined, nothing is written — the current data is returned as-is. Otherwise PUTs the result with If-Match: , so the server rejects the write if the resource changed underneath you. On success, invalidates the target's cache entry — keyed by the full built URL, query included — when the cache is active, and returns the PUT result. If the PUT comes back 412 Precondition Failed, update re-reads the resource, re-applies fn to the fresh data, and retries — up to 3 conflict retries before the BadStatus error is rethrown. Any non-412 error propagates immediately. The ETag is what makes the write safe, so when the initial GET returns none, update throws an IOError rather than risk a blind overwrite. Pass {force: true} to update unconditionally — with no ETag the PUT then goes out without If-Match. await io.update('/api/no-etag/1', doc => ({...doc, seen: true}), {force: true}); // read-modify-write: append a tag, retrying if someone else writes first const result = await io.update('/api/doc/42', doc => ({ ...doc, tags: [...doc.tags, 'urgent'] })); Return undefined from fn to abort the write conditionally — a convenient no-op when the current state already satisfies you: await io.update('/api/doc/42', doc => (doc.archived ? undefined : {...doc, archived: true})); options (third argument) is forwarded to both the GET and the PUT, so you can pass headers, query, signal, and other per-request settings. Note that cache: false (on the read) and ifMatch (on the write) are set for you. target may be a URL string, a URL, or an options object with a url — the same shapes the core verbs accept."
     },
     {
-      "id": 147,
+      "id": 148,
       "page": "helpers",
       "title": "Helpers",
       "heading": "io.paginate(url, data?, options?)",
@@ -1191,7 +1199,7 @@
       "text": "An async iterable of rows across a paged collection — the request fires on the first iteration, pages load as you consume, and the loop ends at the collection's end. It understands the common paging shapes and picks per response: Body links — an envelope with a links object follows links.next (relative URLs resolve against the response); a missing/null next is the last-page signal. Cursor — an envelope with a cursor echoes it back (?cursor=…) until the server returns a null/absent cursor. Offset — an envelope echoing a numeric offset advances by items.length (never by the requested limit — servers clamp), reuses the echoed effective limit, and stops at offset + items.length >= total, on a page shorter than limit, or on an empty page. Bare arrays — pages by the Link response header (rel=\"next\"), GitHub-style. The page array is data in an envelope ({data, offset, limit, total?, links?}) or the body itself; anything else throws FailedIO. A continuation that repeats a page (a self-referential next, a stuck cursor) also throws FailedIO instead of looping forever. // start at a specific page and size — the page option lowers to ?offset=&limit= for await (const row of io.paginate('/products', null, {page: {offset: 40, limit: 20}})) { render(row); } // stop early: breaking out is fine — nothing else is fetched for await (const row of io.paginate('/logs', {level: 'error'})) { if (isOld(row)) break; } data and options behave exactly like io.get's — query dicts, headers, signal, cache, and the page: {offset, limit, cursor} option (which also works on plain verbs)."
     },
     {
-      "id": 148,
+      "id": 149,
       "page": "helpers",
       "title": "Helpers",
       "heading": "io.getByIds(url, ids, options?)",
@@ -1199,7 +1207,7 @@
       "text": "A batch read for a set of identifiers: one request instead of N. The natural form is a plain, cacheable GET with the list comma-joined into one ids parameter; when the built URL would exceed io.getByIds.urlLimit (default 2000 characters), it falls back to a POST carrying {keys: [...]} in the body — still a read, at the cost of cacheability. const result = await io.getByIds('/users/by-ids', ['yr8', '6Rc', '3kTMd']); // GET /users/by-ids?ids=yr8,6Rc,3kTMd // → {data: [{...}, {...}, null]} — length-preserving, misses come back as null // thousands of ids? the list moves to a POST body automatically await io.getByIds('/users/by-ids', manyIds); Other request options compose — fields/expand lowering and query params stay on the URL in both forms. The response passes through as-is (conventionally the length-preserving {data: [...]} envelope, in the caller's order)."
     },
     {
-      "id": 149,
+      "id": 150,
       "page": "helpers",
       "title": "Helpers",
       "heading": "See also",
@@ -1207,7 +1215,7 @@
       "text": "Core API Envelope Cache Events"
     },
     {
-      "id": 150,
+      "id": 151,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "Request keys & URLs",
@@ -1215,7 +1223,7 @@
       "text": "double-meh derives a canonical request key and the final URL from options. The key (io.makeKey) identifies a request for tracking and caching; io.buildUrl produces the URL actually sent, applying double-meh's query construction rules. import io from 'double-meh'; io.buildUrl({url: 'https://api.example.com/x', query: {a: 1, b: 2}}); // 'https://api.example.com/x?a=1&b=2' io.makeKey({url: 'https://api.example.com/x', query: {a: 1, b: 2}}); // 'GET https://api.example.com/x?a=1&b=2'"
     },
     {
-      "id": 151,
+      "id": 152,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "io.makeKey(options)",
@@ -1223,7 +1231,7 @@
       "text": "The key is METHOD (upper-cased) + a space + the WHATWG-normalized URL with its query sorted and its fragment dropped. Two requests that differ only in query order or #hash produce the same key. const a = io.makeKey({url: 'https://api.example.com/x?b=2&a=1#frag'}); const b = io.makeKey({url: 'https://api.example.com/x', query: {a: 1, b: 2}}); a === b; // true a; // 'GET https://api.example.com/x?a=1&b=2'"
     },
     {
-      "id": 152,
+      "id": 153,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "The representation dimension",
@@ -1231,7 +1239,7 @@
       "text": "A request that asks for a different representation is a different identity: the effective Accept (the accept option, or an Accept header) extends the key when it differs from the prepared default (application/json) — so a JSON read and a CSV read of the same URL neither dedup into one envelope nor overwrite each other in the cache. The default and an explicit accept: 'application/json' are deliberately the same identity. io.makeKey({url: 'https://api.example.com/x'}); // 'GET https://api.example.com/x' io.makeKey({url: 'https://api.example.com/x', accept: 'text/csv'}); // 'GET https://api.example.com/x accept=text/csv'"
     },
     {
-      "id": 153,
+      "id": 154,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "io.buildUrl(options)",
@@ -1239,7 +1247,7 @@
       "text": "Builds the query from the options and merges it into options.url via new URL() (relative URLs resolve against location.href where one exists). Parameters already on the URL are kept and the new ones appended after them; unlike the key, the sent URL keeps the query in insertion order. A #fragment survives, with the query inserted before it. io.buildUrl({url: 'https://api.example.com/x'}); // no query -> unchanged io.buildUrl({url: 'https://api.example.com/x?p=1', query: {q: 2}}); // 'https://api.example.com/x?p=1&q=2' io.buildUrl({url: 'https://api.example.com/x#top', query: {q: 2}}); // 'https://api.example.com/x?q=2#top' — query goes before the fragment"
     },
     {
-      "id": 154,
+      "id": 155,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "Query construction",
@@ -1247,7 +1255,7 @@
       "text": "The query source is options.query, or for read verbs (GET/HEAD/OPTIONS/DELETE) the positional data argument (an explicit options.data on a DELETE is sent as the body instead). An object becomes a parameter bag; array values repeat the key. A URLSearchParams instance is accepted as-is, its pairs appended in order. await io.get(url, {tag: ['a', 'b'], page: 2}); // ?tag=a&tag=b&page=2 await io.get(url, new URLSearchParams('a=1&a=2')); // ?a=1&a=2 A scalar (string, number, boolean) becomes a raw, keyless query segment: await io.get(url, 'a=1&b=2'); // ?a=1&b=2 await io.get(url, 123); // ?123 An empty string, null, or undefined contributes no query: await io.get(url, ''); // no query await io.get(url, null); // no query await io.get(url, undefined); // no query"
     },
     {
-      "id": 155,
+      "id": 156,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "fields, sort, expand",
@@ -1255,7 +1263,7 @@
       "text": "These array options are joined with commas into their own params, alongside any object/scalar query above. io.buildUrl({ url: 'https://api.example.com/x', query: {q: 'text'}, fields: ['id', 'name'], sort: ['-created'], expand: ['author'] }); // 'https://api.example.com/x?q=text&fields=id,name&sort=-created&expand=author'"
     },
     {
-      "id": 156,
+      "id": 157,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "bust",
@@ -1263,7 +1271,7 @@
       "text": "bust: true appends a uniquifying io-bust= parameter (after everything above) to defeat intermediary caches; bust: 'name' picks the parameter name. Busted requests are never stored in io.cache. io.buildUrl({url: 'https://api.example.com/x', bust: true}); // 'https://api.example.com/x?io-bust= ' io.buildUrl({url: 'https://api.example.com/x', bust: ''}); // 'https://api.example.com/x?= '"
     },
     {
-      "id": 157,
+      "id": 158,
       "page": "key",
       "title": "Request keys & URLs",
       "heading": "See also",
@@ -1271,7 +1279,7 @@
       "text": "Core API Requests & options Response envelope The fetch transport"
     },
     {
-      "id": 158,
+      "id": 159,
       "page": "records",
       "title": "Records",
       "heading": "Records",
@@ -1279,7 +1287,7 @@
       "text": "io.records consumes streamed record responses — JSONL / NDJSON and RFC 7464 application/json-seq — as a lazy async iterable of parsed records. One record at a time, memory stays flat, and the request fires on the first iteration. import io from 'double-meh'; for await (const user of io.records.get('https://api.example.com/users/export')) { process(user); // already parsed — {id: 42, name: 'Bob', ...} }"
     },
     {
-      "id": 159,
+      "id": 160,
       "page": "records",
       "title": "Records",
       "heading": "io.records.get(url, query?, options?) / io.records.post(url, data?, options?)",
@@ -1287,7 +1295,7 @@
       "text": "Both return an AsyncIterableIterator of parsed records. get takes a query as the 2nd argument; post sends the 2nd argument as the request body (a streamed search is the classic case). The request runs through the full pipeline (inspectors, retry if opted in); stream: true is implied, so the response is never tracked or cached. Framing is negotiated from the response content type: a type containing json-seq selects RS-delimited RFC 7464 framing; anything else parses as JSONL/NDJSON (one JSON value per line, blank lines ignored). Force it with {framing: 'jsonl' | 'json-seq'}. The default Accept is application/x-ndjson, application/json-seq (overridable with accept). Lazy and cancelable: nothing is sent until the first next(); breaking out of the loop cancels the response stream and releases the connection; an AbortSignal in options.signal stops iteration even when a custom transport ignores signals."
     },
     {
-      "id": 160,
+      "id": 161,
       "page": "records",
       "title": "Records",
       "heading": "Errors",
@@ -1295,7 +1303,7 @@
       "text": "A non-2xx reads the streamed error body first and throws a BadStatus whose data is the parsed body (problem+json friendly) — you never receive an error carrying an unread stream. A malformed record throws a FailedIO with the SyntaxError on .cause; records before it are delivered normally. try { for await (const row of io.records.post('https://api.example.com/search', {q: 'audio'})) { render(row); } } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data); }"
     },
     {
-      "id": 161,
+      "id": 162,
       "page": "records",
       "title": "Records",
       "heading": "Where stream-chain takes over",
@@ -1303,7 +1311,7 @@
       "text": "io.records is the consume-simply path. For record processing pipelines (transforms, fan-out, backpressure tuning, file edges) and for the upload/encode side, use stream-chain on top of the byte-level io.stream surface — see Cookbook: streaming pipelines for the recipes. double-meh deliberately ships no JSONL stringer or pipeline machinery of its own."
     },
     {
-      "id": 162,
+      "id": 163,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Cache",
@@ -1311,7 +1319,7 @@
       "text": "io.cache is an application-governed response cache for GET requests, attached and on by default. It is not an HTTP cache: it does not read Cache-Control or max-age. TTLs come from your call, the app decides what to store, and the app decides when to sweep. import io from 'double-meh'; const a = await io.get('https://example.com/users/42'); const b = await io.get('https://example.com/users/42'); // second call is served from the cache, no network request"
     },
     {
-      "id": 163,
+      "id": 164,
       "page": "services-cache",
       "title": "Cache",
       "heading": "On by default, opting out",
@@ -1319,7 +1327,7 @@
       "text": "GETs are cached by default; cache: false opts a request out. Use cache: {ttl} (milliseconds) to override the default TTL, or cache: true to force caching for a request the default predicate excludes. Hard gates apply regardless: only GET is ever cached (cache: true on a POST does nothing), and stream: true or bust requests are never stored. await io.get('https://example.com/c'); // cached with the default TTL await io.get('https://example.com/c', null, {cache: {ttl: 30000}}); await io.get('https://example.com/c', null, {cache: false}); // straight to the network io.cache.theDefault — a boolean or a predicate (options) => boolean — decides which requests are cached when they don't say. The shipped default is options => !options.transport: every GET on the default transport. io.cache.theDefault = options => options.url.startsWith('https://api.example.com/');"
     },
     {
-      "id": 164,
+      "id": 165,
       "page": "services-cache",
       "title": "Cache",
       "heading": "App-governed TTL",
@@ -1327,7 +1335,7 @@
       "text": "io.cache.defaultTtl is 5 minutes. Each entry stores an absolute expiresAt; a fresh entry is served directly, an expired one is refetched. Pass ttl: Infinity to keep an entry until you evict it, or ttl: 0 to force a refetch every time. io.cache.defaultTtl = 60000; await io.get('https://example.com/t', null, {cache: {ttl: 0}}); // always refetched"
     },
     {
-      "id": 165,
+      "id": 166,
       "page": "services-cache",
       "title": "Cache",
       "heading": "304 revalidation",
@@ -1335,7 +1343,7 @@
       "text": "When a stale entry carries an ETag or Last-Modified, the next read attaches If-None-Match / If-Modified-Since. A 304 Not Modified reuses the stored body, merges the 304's headers into the stored entry (all but content-length), and refreshes the entry's expiresAt — no re-download. await io.get('https://example.com/r', null, {cache: {ttl: 0}}); // stale entry with ETag \"v1\" → conditional request → 304 → cached body reused const body = await io.get('https://example.com/r', null, {cache: {ttl: 0}}); Only ok (2xx) responses are ever stored; error responses pass straight through."
     },
     {
-      "id": 166,
+      "id": 167,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Representations and Vary",
@@ -1343,7 +1351,7 @@
       "text": "Cache identity is representation-aware on both sides of the wire: Request side — the effective Accept extends the cache key (see keys & URLs), so a JSON read and a CSV read of the same URL are two entries that coexist; neither overwrites the other. Response side — when a response names selecting headers via Vary (say Vary: Accept-Language), the entry snapshots the request's values for them. A later read whose values differ is a miss and refetches (one variant per key: the new response replaces the old). Vary: marks the response uncacheable — it is never stored. await io.get('/report'); // JSON entry await io.get('/report', null, {accept: 'text/csv'}); // CSV entry — both cached await io.get('/doc', null, {headers: {'accept-language': 'de'}}); // if the response says Vary: Accept-Language, an 'en' read refetches instead of serving German"
     },
     {
-      "id": 167,
+      "id": 168,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Invalidation with remove",
@@ -1351,7 +1359,7 @@
       "text": "io.cache.remove(pattern) evicts by: an exact URL string, a trailing- prefix string, a RegExp tested against the stored key, a function (key) => boolean. await io.cache.remove('https://example.com/users/42'); // exact await io.cache.remove('https://example.com/users/'); // prefix await io.cache.remove(/\\/users\\//); // RegExp on the key await io.cache.remove(key => key.includes('draft')); // predicate An exact URL owns all of its accept variants — removing it evicts the JSON and the CSV entry alike (io.update's invalidation relies on this). With the invalidation channel installed, the string forms also propagate to other tabs (and a controlling service worker's shared tier); RegExp and predicate removals stay local."
     },
     {
-      "id": 168,
+      "id": 169,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Clearing and sweeping",
@@ -1359,7 +1367,7 @@
       "text": "io.cache.clear() drops everything. io.cache.sweep() deletes only expired entries — it is app-called, nothing runs it for you, so call it on your own schedule (e.g. an interval or idle callback). await io.cache.clear(); await io.cache.sweep(); // purge entries past their expiresAt"
     },
     {
-      "id": 169,
+      "id": 170,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Swappable storage",
@@ -1367,7 +1375,7 @@
       "text": "The backend lives at io.cache.storage and defaults to an in-memory Map. Any object implementing get / set / delete / clear / keys (sync or async) can replace it. Persistent backends ship with the library — filesystem and SQLite for CLIs, the Cache API for browsers — see Storage backends. import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'}); // survives runs, shared across processes"
     },
     {
-      "id": 170,
+      "id": 171,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Pre-populating with save",
@@ -1375,7 +1383,7 @@
       "text": "io.cache.save(target, response, ttl?) stores a response directly. io.adopt uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call. The adopted envelope resolves without waiting for the storage write — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), io.cache.idle() awaits all outstanding writes. await io.adopt('https://example.com/cf', json({from: 'prefetch'})); await io.cache.idle(); // storage write landed const data = await io.get('https://example.com/cf'); // no network"
     },
     {
-      "id": 171,
+      "id": 172,
       "page": "services-cache",
       "title": "Cache",
       "heading": "Attaching",
@@ -1383,7 +1391,7 @@
       "text": "The main entry attaches the cache for you. io.cache.detach() removes the service; io.cache.attach() reinstalls it. Both maintain io.cache.isActive and return io for chaining. io.cache.detach(); io.cache.attach();"
     },
     {
-      "id": 172,
+      "id": 173,
       "page": "services-cache",
       "title": "Cache",
       "heading": "See also",
@@ -1391,7 +1399,7 @@
       "text": "Core API Storage backends Track Retry Mock Streaming"
     },
     {
-      "id": 173,
+      "id": 174,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Mock",
@@ -1399,7 +1407,7 @@
       "text": "io.mock intercepts requests with your own handlers before they reach the network. It composes with the real pipeline — retries, cache, and decoding still apply — so a mock behaves like an actual server, no HTTP server required. import io from 'double-meh'; io.mock('https://example.com/a', () => ({mocked: true})); await io.get('https://example.com/a'); // {mocked: true} io.mock.clear(); Registering a handler auto-attaches the service, so you rarely call attach() yourself."
     },
     {
-      "id": 174,
+      "id": 175,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Matchers",
@@ -1407,7 +1415,7 @@
       "text": "io.mock(matcher, handler) accepts four matcher shapes: an exact URL string — canonicalized (sorted query, dropped fragment), so query order does not matter, a trailing- prefix string, a RegExp tested against the URL, a function (request, ctx) => boolean. io.mock('https://example.com/exact', () => ({ok: true})); io.mock('https://example.com/users/', request => ({url: request.url})); io.mock(/\\/things\\/\\d+$/, () => ({matched: true})); io.mock( request => request.method === 'POST', () => ({posted: true}) );"
     },
     {
-      "id": 175,
+      "id": 176,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Handler return values",
@@ -1415,7 +1423,7 @@
       "text": "A handler receives (request, ctx). Return a Response to use it verbatim, or return any value to have it serialized as a 200 application/json body. io.mock( 'https://example.com/plain', () => new Response('hi', {status: 201, headers: {'content-type': 'text/plain'}}) ); const env = await io.full.get('https://example.com/plain'); env.status; // 201, env.data === 'hi'"
     },
     {
-      "id": 176,
+      "id": 177,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Composing with the pipeline",
@@ -1423,7 +1431,7 @@
       "text": "A mock sits at the transport end, so the retry and cache services wrap it. A mock that returns 503 then 200 is retried just like a real flaky endpoint. let n = 0; io.mock( 'https://example.com/flaky', () => new Response(JSON.stringify({ok: true}), { status: ++n < 2 ? 503 : 200, headers: {'content-type': 'application/json'} }) ); await io.get('https://example.com/flaky', null, {retry: {retries: 2, initDelay: 0}}); // retried, then {ok: true} Unmatched requests fall through to the real transport. A request can also opt out of mocking entirely with mock: false — it goes straight through even when a matcher would hit. await io.get('https://example.com/a', null, {mock: false}); // bypasses all mocks"
     },
     {
-      "id": 177,
+      "id": 178,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Removing and clearing",
@@ -1431,7 +1439,7 @@
       "text": "Call io.mock(matcher) with the handler omitted to remove a single matcher. io.mock.clear() removes every mock and detaches the service; io.mock.detach() / io.mock.attach() toggle it without dropping registrations. io.mock('https://example.com/a'); // remove just this one io.mock.clear(); // remove all + detach"
     },
     {
-      "id": 178,
+      "id": 179,
       "page": "services-mock",
       "title": "Mock",
       "heading": "Server-free test harness",
@@ -1439,7 +1447,7 @@
       "text": "Because a function matcher can match everything, a single catch-all mock becomes a stand-in server. The test suite's serve() helper does exactly this: const serve = handler => io.mock(() => true, handler); // in a test: let calls = 0; serve(() => json({n: ++calls})); await io.get('https://example.com/anything'); // handled in-process io.mock.clear(); The handler is a plain function of (request, ctx), so it can branch on method, URL, or headers to emulate whatever server behavior a test needs."
     },
     {
-      "id": 179,
+      "id": 180,
       "page": "services-mock",
       "title": "Mock",
       "heading": "See also",
@@ -1447,7 +1455,7 @@
       "text": "Core API Cache Track Retry Streaming"
     },
     {
-      "id": 180,
+      "id": 181,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Retry",
@@ -1455,7 +1463,7 @@
       "text": "io.retry (attached by default) retries failed requests with exponential backoff, but only when it is safe to do so: idempotent verbs retry automatically, while a bare POST does not. import io from 'double-meh'; const data = await io.get('https://example.com/r', null, {retry: 3}); // a 5xx / 429 / network error is retried up to 3 times, then the last result stands Retries are off unless the request passes retry: true for the default budget (io.retry.retries, 2), a number for that many retries, or a config object (see below). What counts as a failure is a network error, any 5xx, or 429."
     },
     {
-      "id": 181,
+      "id": 182,
       "page": "services-retry",
       "title": "Retry",
       "heading": "The retry option",
@@ -1463,7 +1471,7 @@
       "text": "retry: true — retry with the default budget (io.retry.retries). retry: n — up to n retries. retry: {...} — a config object: retries — maximum retry attempts (default io.retry.retries, 2). initDelay — first backoff delay in ms (default io.retry.initDelay, 100). Use initDelay: 0 for immediate retries. force — true overrides the verb-safety gate below. nextDelay(delay, attempt, options) — per-request delay policy (default io.retry.nextDelay). continueRetries(response, attempt, options) — a predicate deciding whether to keep going after a response. await io.get('https://example.com/r', null, {retry: {retries: 3, initDelay: 200}});"
     },
     {
-      "id": 182,
+      "id": 183,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Verb-aware safety",
@@ -1471,7 +1479,7 @@
       "text": "GET, HEAD, OPTIONS, PUT, and DELETE are idempotent and retry automatically. PATCH retries only with ifMatch or as: 'merge-patch'. A bare POST is not retried; it must carry an idempotencyKey or If-None-Match: (ifNoneMatch: '') to unlock retry. Pass retry: {force: true} to retry regardless, or retry: false (or no retry at all) to disable it. // bare POST: not retried even with a retry budget await io.post('https://example.com/p', {a: 1}, {retry: 3, ignoreBadStatus: true}); // POST with an idempotency key: retried, same key reused across attempts await io.post('https://example.com/p', {a: 1}, {retry: 1, idempotencyKey: true}); // force: retried regardless of the verb await io.post('https://example.com/p', {a: 1}, {retry: {retries: 2, force: true}});"
     },
     {
-      "id": 183,
+      "id": 184,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Honours Retry-After",
@@ -1479,7 +1487,7 @@
       "text": "When a failed response carries a Retry-After header (delta-seconds or an HTTP date), that delay is used for the next attempt instead of the backoff timer, clamped to io.retry.maxDelay (default 30 s). await io.get('https://example.com/rate-limited', null, {retry: 2}); // a 429 with Retry-After: 5 waits 5s before retrying"
     },
     {
-      "id": 184,
+      "id": 185,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Polling with continueRetries",
@@ -1487,7 +1495,7 @@
       "text": "When continueRetries is present it replaces the built-in status check: after each response the predicate decides whether to try again (a thrown network error still consumes the retries budget). With retries: 0 the loop is driven solely by the predicate — the polling mode. // poll until the job leaves 202 Accepted const job = await io.get('https://example.com/job/7', null, { retry: {retries: 0, continueRetries: response => response.status === 202} });"
     },
     {
-      "id": 185,
+      "id": 186,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Retried DELETE 404 becomes 204",
@@ -1495,7 +1503,7 @@
       "text": "If a DELETE succeeds on the server but its response is lost and a retry then returns 404, the resource is already gone — so a 404 on any attempt after the first is rewritten to 204 No Content. const env = await io.full.delete('https://example.com/d', null, {retry: 3}); env.status; // 204 when a retried DELETE hits 404"
     },
     {
-      "id": 186,
+      "id": 187,
       "page": "services-retry",
       "title": "Retry",
       "heading": "nextDelay",
@@ -1503,7 +1511,7 @@
       "text": "io.retry.nextDelay(delay, attempt, options) computes the next backoff from the current one; the default doubles it and caps at 5s. Replace it to change the curve instance-wide, or pass nextDelay in the retry config for one request. io.retry.nextDelay = delay => Math.min(delay 3, 10000); // instance-wide await io.get(url, null, {retry: {retries: 3, nextDelay: () => 1000}}); // per request An aborted request is never retried — the abort propagates immediately. Requests with a streaming (ReadableStream) body are not retried either, since the body cannot be replayed. Each retry attempt emits a 'retry' event with {attempt, response, error} — see Events."
     },
     {
-      "id": 187,
+      "id": 188,
       "page": "services-retry",
       "title": "Retry",
       "heading": "Attaching",
@@ -1511,7 +1519,7 @@
       "text": "The main entry attaches the retry service for you. io.retry.detach() removes it; io.retry.attach() reinstalls it. Both maintain io.retry.isActive and return io. Instance-wide defaults live on io.retry: {retries: 2, initDelay: 100, maxDelay: 30000, nextDelay}. io.retry.detach(); io.retry.attach();"
     },
     {
-      "id": 188,
+      "id": 189,
       "page": "services-retry",
       "title": "Retry",
       "heading": "See also",
@@ -1519,7 +1527,7 @@
       "text": "Core API Cache Track Mock Streaming"
     },
     {
-      "id": 189,
+      "id": 190,
       "page": "services-track",
       "title": "Track",
       "heading": "Track",
@@ -1527,7 +1535,7 @@
       "text": "io.track deduplicates in-flight requests at the run level: concurrent identical GETs share a single decoded envelope instead of each hitting the network and reparsing the body. import io from 'double-meh'; const [a, b] = await Promise.all([ io.get('https://example.com/dup'), io.get('https://example.com/dup') ]); // one network call; a and b are the same decoded result"
     },
     {
-      "id": 190,
+      "id": 191,
       "page": "services-track",
       "title": "Track",
       "heading": "Decoded-envelope dedup",
@@ -1535,7 +1543,7 @@
       "text": "The first caller of a key marks it in-flight and runs the request; later callers awaiting the same key receive the same resolved envelope — decoded once, not cloned and reparsed. Dedup is keyed by method + URL + representation (the effective Accept — see keys & URLs), so concurrent GETs asking for different representations each get their own request rather than sharing one body. const [a, b] = await Promise.all([ io.full.get('https://example.com/shared'), io.full.get('https://example.com/shared') ]); a === b; // true — one envelope object, decoded at the run level Tracking is GET-only, hard: track: true on a non-GET does nothing. Within GETs, track: false opts a request out, and io.track.theDefault — a boolean or a predicate (options) => boolean, default options => !options.transport — decides for requests that don't say. So GETs on a custom transport are not tracked unless they pass track: true."
     },
     {
-      "id": 191,
+      "id": 192,
       "page": "services-track",
       "title": "Track",
       "heading": "Cancellation is refcounted",
@@ -1543,7 +1551,7 @@
       "text": "The shared request runs on the tracker's own signal, not any caller's. Aborting your signal detaches only you — your promise rejects with your AbortError (or TimedOut), while other waiters keep the request alive and get the response. The wire request aborts only when the last waiter leaves; a caller without a signal pins it to completion. const mine = new AbortController(); const a = io.get('/report', null, {signal: mine.signal}); const b = io.get('/report'); // deduped onto the same request mine.abort(); // a rejects; b still resolves with the response"
     },
     {
-      "id": 192,
+      "id": 193,
       "page": "services-track",
       "title": "Track",
       "heading": "Skips streaming and custom decodes",
@@ -1551,7 +1559,7 @@
       "text": "stream: true requests are never deduped — each streaming caller gets its own response and body. A request with a decode override is not deduped either: the shared envelope is decoded once, with the leader's settings, so a custom decode must stay private. (The cache is unaffected — it stores bytes, and every reader decodes its own copy.) await Promise.all([ io.full.get('https://example.com/s', null, {stream: true}), io.full.get('https://example.com/s', null, {stream: true}) ]); // two independent responses"
     },
     {
-      "id": 193,
+      "id": 194,
       "page": "services-track",
       "title": "Track",
       "heading": "track: 'wait'",
@@ -1559,7 +1567,7 @@
       "text": "track: 'wait' registers interest in a key without firing a request. The returned promise stays pending until a later real request (or io.adopt) for the same key lands, then resolves every waiter with that result. track: 'wait' on a non-trackable request (a non-GET, or a stream) throws a TypeError. const waiter = io.get({url: 'https://example.com/w', track: 'wait'}); // nothing has been sent yet const real = io.get('https://example.com/w'); // the real request fires const [w, r] = await Promise.all([waiter, real]); // both resolve to the landed data"
     },
     {
-      "id": 194,
+      "id": 195,
       "page": "services-track",
       "title": "Track",
       "heading": "fly, flyByKey, isFlying",
@@ -1567,7 +1575,7 @@
       "text": "These expose the in-flight registry directly: io.track.fly(target) — get (creating if needed) the deferred for a target. io.track.flyByKey(key) — same, addressed by a raw key from io.makeKey. io.track.isFlying(target) — the deferred if the key is currently in flight, else undefined. io.track.fly('https://example.com/soon'); // register interest by target const pending = io.track.isFlying('https://example.com/soon'); if (pending) await pending.promise;"
     },
     {
-      "id": 195,
+      "id": 196,
       "page": "services-track",
       "title": "Track",
       "heading": "Relationship to io.adopt",
@@ -1575,7 +1583,7 @@
       "text": "io.adopt(target, source) fulfills a key from an externally issued response (a Promise or Response) instead of the network — it marks the key flying so a later real request does not also fire, resolves all waiters, and (when the cache is active and the request is cacheable) saves the GET. This is the basis of the code-forward handoff: a page can pre-register in-flight keys via fly and later feed their responses via adopt, so client hydration reuses server-issued data. io.adopt('https://example.com/me', json({from: 'prelude'})); const data = await io.get('https://example.com/me'); // no network — uses the adopted response"
     },
     {
-      "id": 196,
+      "id": 197,
       "page": "services-track",
       "title": "Track",
       "heading": "Attaching",
@@ -1583,7 +1591,7 @@
       "text": "The main entry attaches tracking for you. io.track.attach() / io.track.detach() toggle io.track.active and return io. io.track.detach(); // disable dedup io.track.attach(); // re-enable"
     },
     {
-      "id": 197,
+      "id": 198,
       "page": "services-track",
       "title": "Track",
       "heading": "See also",
@@ -1591,7 +1599,7 @@
       "text": "Core API Cache Retry Mock Streaming"
     },
     {
-      "id": 198,
+      "id": 199,
       "page": "sse",
       "title": "SSE",
       "heading": "SSE",
@@ -1599,7 +1607,7 @@
       "text": "io.sse subscribes to Server-Sent Events as a lazy async iterable of parsed events, with the reconnect semantics of EventSource — but riding the double-meh pipeline, so it can send Authorization and custom headers, use POST, and re-run request inspectors on every reconnect (fresh tokens included). Native EventSource can do none of that. import io from 'double-meh'; for await (const event of io.sse('https://api.example.com/notifications')) { console.log(event.event, event.data, event.id); }"
     },
     {
-      "id": 199,
+      "id": 200,
       "page": "sse",
       "title": "SSE",
       "heading": "io.sse(url, data?, options?)",
@@ -1607,7 +1615,7 @@
       "text": "Returns an AsyncIterableIterator of {data, event, id}: data — the event payload; multiple data: lines are joined with \\n. Parse JSON payloads yourself (JSON.parse(event.data)). event — the event type; 'message' when the server didn't name one. id — the current last-event id (the stream position), or undefined. The parser implements the SSE wire format: data: / event: / id: / retry: fields, : comments (keep-alives) are skipped, and \\r\\n, \\n, \\r line endings all work. data is the query for a GET; pass {method: 'POST'} to stream events from a POST endpoint (the common shape for LLM APIs)."
     },
     {
-      "id": 200,
+      "id": 201,
       "page": "sse",
       "title": "SSE",
       "heading": "Reconnects",
@@ -1615,7 +1623,7 @@
       "text": "A dropped connection reconnects automatically, EventSource-style: The delay is io.sse.reconnectDelay (3000 ms) by default; a per-call number sets it ({reconnect: 500}), and the server's retry: hint overrides it. Each reconnect carries the Last-Event-ID header so the server can resume the stream. Seed a resume across process restarts with {lastEventId: savedId}. {reconnect: false} reads one connection and ends when the stream closes. A 204 response ends the subscription — the server's \"no more events\" signal. An abort (options.signal) stops immediately and never reconnects; breaking out of the loop cancels the stream and stops too."
     },
     {
-      "id": 201,
+      "id": 202,
       "page": "sse",
       "title": "SSE",
       "heading": "Errors",
@@ -1623,7 +1631,7 @@
       "text": "A non-2xx is fatal: the streamed error body is read and a BadStatus with the parsed data is thrown. A response whose content type isn't text/event-stream is fatal (FailedIO) — it usually means the endpoint isn't an SSE endpoint at all. A mid-stream network failure is not fatal — that's what the reconnect loop is for. const controller = new AbortController(); try { for await (const event of io.sse('https://api.example.com/feed', null, { signal: controller.signal, lastEventId: localStorage.getItem('feed-position') ?? undefined })) { handle(JSON.parse(event.data)); if (event.id) localStorage.setItem('feed-position', event.id); } } catch (error) { if (error.name !== 'AbortError') throw error; } The article-style push channel for cache invalidation is a natural consumer: subscribe with io.sse, call io.cache.remove(pattern) per event."
     },
     {
-      "id": 202,
+      "id": 203,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Storage backends",
@@ -1631,7 +1639,7 @@
       "text": "io.cache reads and writes entries through a swappable storage interface — get / set / delete / clear / keys, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Four backends ship under double-meh/storage/: Backend Import Platform Persistence ---------- --------------------------------- ---------------- ----------------------------------------------------- memory double-meh/storage/memory.js everywhere none — per instance (the default) filesystem double-meh/storage/fs.js Node, Bun, Deno survives runs; shared across processes SQLite double-meh/storage/sqlite.js Node ≥ 22.5, Bun survives runs; many small entries, concurrent writers Cache API double-meh/storage/cache-api.js browsers, Deno survives reloads Swap one in by assigning io.cache.storage: import io from 'double-meh'; import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'});"
     },
     {
-      "id": 203,
+      "id": 204,
       "page": "storage",
       "title": "Storage backends",
       "heading": "memory",
@@ -1639,7 +1647,7 @@
       "text": "The default: a plain Map behind the interface. Zero setup, zero persistence — the right fit for a long-running service and intra-run dedup. import {memoryStorage} from 'double-meh/storage/memory.js'; io.cache.storage = memoryStorage(); // a fresh, empty store"
     },
     {
-      "id": 204,
+      "id": 205,
       "page": "storage",
       "title": "Storage backends",
       "heading": "filesystem",
@@ -1647,7 +1655,7 @@
       "text": "One file per entry in the OS cache directory — $XDGCACHEHOME / /.cache on Linux, /Library/Caches on macOS, %LOCALAPPDATA% on Windows — namespaced by name. Filenames are SHA-256 hashes of the cache key; each file is a JSON metadata line followed by the raw body bytes. Writes go to a temp file and are renamed into place, so concurrent processes never observe a torn entry. Corrupt or foreign files degrade to a cache miss. import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'}); // /my-app/ io.cache.storage = fsStorage({directory: '/tmp/scratch-cache'}); // explicit location Options: name (app namespace inside the OS cache dir, default 'double-meh') or directory (explicit path, overrides name). The resolved path is exposed as storage.directory."
     },
     {
-      "id": 205,
+      "id": 206,
       "page": "storage",
       "title": "Storage backends",
       "heading": "SQLite",
@@ -1655,7 +1663,7 @@
       "text": "An optional backend for heavy use: many small entries, concurrent writers, transactional atomicity. It is feature-detected — bun:sqlite on Bun, node:sqlite on Node (≥ 22.5) — and deliberately not supported on Deno, which ships no built-in driver: a dependency would leave the zero-dependency path. The factory is async because the driver import is. import {sqliteStorage} from 'double-meh/storage/sqlite.js'; io.cache.storage = await sqliteStorage({name: 'my-app'}); // /my-app/cache.sqlite io.cache.storage = await sqliteStorage({database: ':memory:'}); // explicit database Options: name (as above) or database (a file path or ':memory:'). The storage object adds close() and exposes the resolved path as storage.database."
     },
     {
-      "id": 206,
+      "id": 207,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Cache API",
@@ -1663,7 +1671,7 @@
       "text": "The browser backend: entries persist in caches.open(name) and survive reloads, so a returning user starts warm. Entry metadata rides as synthetic x-io- headers on the stored Response (stripped on read). Requires a secure context (HTTPS or localhost). import {cacheApiStorage} from 'double-meh/storage/cache-api.js'; io.cache.storage = cacheApiStorage({name: 'my-app'}); Deno also ships the Cache API, but without cache.keys() — keys, sweep, and prefix eviction need a browser there; exact get/set/remove work everywhere. Freshness on reload is a recipe, not built-in behavior: to let a full reload clear the app cache, call caches.delete('my-app') (optionally gated on a real reload via the Navigation Timing API), or scope it with prefix eviction."
     },
     {
-      "id": 207,
+      "id": 208,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Writing your own",
@@ -1671,7 +1679,7 @@
       "text": "Any object with the five methods works; each may return a value or a promise: io.cache.storage = { get: key => myStore.read(key), // CacheEntry | undefined set: (key, entry) => myStore.write(key, entry), delete: key => myStore.drop(key), clear: () => myStore.reset(), keys: () => myStore.list() // string[] }; An entry is {status, statusText, headers, body, etag?, lastModified?, expiresAt, vary?} — headers as an array of pairs, body an ArrayBuffer, expiresAt an absolute timestamp (Infinity = never expires), and vary an optional selecting-header snapshot (see Cache § Representations and Vary) that must round-trip as stored. Keep etag / lastModified mirrored in headers (the built-in entries always are — both fields are derived from them)."
     },
     {
-      "id": 208,
+      "id": 209,
       "page": "storage",
       "title": "Storage backends",
       "heading": "See also",
@@ -1679,7 +1687,7 @@
       "text": "Cache Core API Cookbook: caching"
     },
     {
-      "id": 209,
+      "id": 210,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "Service Worker integration",
@@ -1687,7 +1695,7 @@
       "text": "The opt-in page half of double-meh's Service-Worker contract. It pairs with the double-meh-sw sibling (or any SW that speaks the same message contract): the page library keeps the semantics — inspectors, errors, options, promises — while a controlling SW amplifies with what only it can do: a cache tier shared across tabs and navigations, cross-tab wire coalescing, and bundling for pages that never heard of double-meh. Everything here is a performance adornment: with no SW present the app behaves identically. import io from 'double-meh'; import {installSW} from 'double-meh/sw.js'; installSW(io); installSW(io, options?) registers the sw transport, announces the library to a controlling SW, and maintains io.sw. Options: library (the name announced, default 'double-meh'), serviceWorker (injectable container, default navigator.serviceWorker), and helloTimeout (ms to wait for a hello reply, default 500)."
     },
     {
-      "id": 210,
+      "id": 211,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The hello handshake",
@@ -1695,7 +1703,7 @@
       "text": "When a controlling SW is detected, the module announces io:hello {library}. A contract-speaking SW answers with its contract version, its own version, and its capabilities — and marks the page as a library client: the SW passes that page's traffic through instead of bundling it itself (client-wins — the page has the context: named bundles, explicit flushes). The announce repeats on controllerchange, because a new controller starts with an empty client registry. The negotiated state lives on io.sw: io.sw.supported; // Service Workers exist in this environment io.sw.connected; // a SW answered the handshake io.sw.contract; // the contract version it answered with io.sw.version; // the SW's own version string io.sw.capabilities; // e.g. ['cache', 'coalesce', 'bundle', 'invalidate', 'version', 'transport'] await io.sw.hello(); // re-announce manually: the state on reply, null on timeout or no SW Every connect and disconnect also emits the sw event: io.on('sw', state => console.log(state.connected ? 'SW attached' : 'SW detached')); A hello that nobody answers (no SW, a foreign SW) resolves null after helloTimeout and leaves io.sw.connected false — the app works exactly as before."
     },
     {
-      "id": 211,
+      "id": 212,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The sw message transport",
@@ -1703,7 +1711,7 @@
       "text": "{transport: 'sw'} routes a request as a message to the SW, which fetches upstream and replies with the transferred body — instead of going through the page's own fetch(). This is the transport for the prefetch/adopt class, because it owns two things interception structurally cannot: Uncontrolled pages — it reaches the SW registration before the SW controls the page (first visit included), where intercepting fetch() cannot engage yet. Navigation-surviving requests — the SW completes the fetch even if the page navigates away, and lands the result in the shared cache tier: fire on page A, adopt on page B. // prefetch: the result lands in the page cache AND the SW's shared tier await io.get('/api/dashboard', null, {transport: 'sw'}); Constraints, by construction: request bodies do not cross the channel (writes throw FailedIO — interactive traffic belongs on the default fetch transport), abort signals and progress events do not cross either, and DevTools network attribution moves to the SW. Responses re-mint from the transferred bytes through the normal pipeline — decode, cache, track, and inspectors all apply."
     },
     {
-      "id": 212,
+      "id": 213,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The shared cache tier",
@@ -1711,7 +1719,7 @@
       "text": "The SW keeps its cache in the Cache API under the name io-shared (the contract's default). Two page-side writers can feed it: io.bundle.writeThrough = true — unpacked bundle parts are written through under their real URLs, so the SW serves them to unadorned fetch() calls and to other tabs. The sw transport — the SW itself stores every GET it fetches for the page. A custom name (writeThrough: 'my-cache') must match the SW's configured cache tier; prefer the default unless the SW side is reconfigured too. The page-side storage backend cacheApiStorage is a different animal — it stores decoded envelopes under synthetic keys and does not collide with the shared tier."
     },
     {
-      "id": 213,
+      "id": 214,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "Cross-tab invalidation",
@@ -1719,7 +1727,7 @@
       "text": "installChannel(io) closes the invalidation loop: invalidate /users/42 in one tab and every tab drops it — with a service worker as the hub, or with a bare BroadcastChannel('io') when there is none. import io from 'double-meh'; import {installChannel} from 'double-meh/sw.js'; installChannel(io); // this now evicts in every tab (and a controlling SW's shared tier): await io.cache.remove('https://api.example.com/users/42'); How a removal travels: String patterns propagate — an exact URL or a trailing- prefix becomes a URL-prefix invalidation on the wire. A controlling SW receives io:invalidate, evicts its shared tier, and — when connected — broadcasts io:invalidated to every tab; with no connected SW the page broadcasts directly, so the cross-tab story works in the no-SW quadrant too. Key-space RegExp and predicate removals stay local — they match stored keys, not URLs, and don't translate to the wire. So does io.cache.clear(). Incoming invalidations evict quietly — the local eviction covers all accept variants of the matched URLs and never re-broadcasts, so there are no loops. Note the receiving side treats an exact URL as a prefix: possible over-eviction is just a cache miss. io.channel reports {name, active} and close() detaches everything (restores io.cache.remove, stops listening, closes the channel). Options: name (the channel, default 'io') and serviceWorker (injectable, as in installSW). On CLIs the channel is unrefed — it never holds the process open. installChannel composes with installSW but does not require it."
     },
     {
-      "id": 214,
+      "id": 215,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "See also",
@@ -1727,7 +1735,7 @@
       "text": "cache — remove patterns and invalidation semantics. bundle — client-side bundling and writeThrough. Events — the sw event rides the standard event surface. Cookbook: deduping & prefetch — the prefetch/adopt recipes. The fetch transport — the default transport and custom registration."
     },
     {
-      "id": 215,
+      "id": 216,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch transport",
@@ -1735,7 +1743,7 @@
       "text": "double-meh's one built-in transport wraps the platform fetch() and returns its Response unchanged. It is registered under the name fetch and installed as io.defaultTransport, so every request goes through it unless you select another. import io from 'double-meh'; // Uses the fetch transport by default — no configuration needed. const user = await io.get('https://api.example.com/users/1');"
     },
     {
-      "id": 216,
+      "id": 217,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "What it does",
@@ -1743,7 +1751,7 @@
       "text": "The transport receives a PreparedRequest ({url, method, headers, body, signal, ...}) plus the request context, and calls real fetch(request.url, init). double-meh's own method, headers, and body are always applied last, so they win over anything else; signal is set only when the request actually carries one. // Equivalent, low-level view of what the transport builds: // fetch(request.url, {method, headers, body, signal?}) const env = await io.full.get('https://api.example.com/x'); env.response; // the raw Response the transport returned"
     },
     {
-      "id": 217,
+      "id": 218,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Automatic duplex: 'half' for streams",
@@ -1751,7 +1759,7 @@
       "text": "When the request body is a ReadableStream, the transport sets duplex: 'half' on the fetch init automatically — required by the platform to stream an upload. const body = someReadableStream(); await io.put('https://api.example.com/upload', body); // transport adds duplex: 'half' because body.getReader is a function"
     },
     {
-      "id": 218,
+      "id": 219,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch option sub-bag",
@@ -1759,7 +1767,7 @@
       "text": "options.fetch is a RequestInit sub-bag: every field on it is spread into the fetch init before double-meh applies its own method/headers/body (and signal, when present). Use it to reach RequestInit knobs double-meh does not model directly. await io.get(url, data, { fetch: { credentials: 'include', mode: 'cors', redirect: 'manual', integrity: 'sha256-...', referrer: 'https://app.example.com/' } }); Because double-meh's fields are set last, method, headers, and body cannot be overridden through this bag (signal only wins when the request has one — a fetch: {signal} on a signal-less request passes through): // method stays 'GET' even though a stray method would be ignored here await io.get(url, null, {fetch: {credentials: 'include', mode: 'cors'}}); // -> fetch init: {credentials: 'include', mode: 'cors', method: 'GET', ...}"
     },
     {
-      "id": 219,
+      "id": 220,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Custom transports",
@@ -1767,7 +1775,7 @@
       "text": "Register your own transport with io.registerTransport(name, fn) and select it per request via options.transport. A transport is (request, ctx) => Promise ; ctx.options holds the resolved options (including ctx.options.fetch). io.registerTransport('logging', (request, ctx) => { console.log(request.method, request.url); return fetch(request.url, { method: request.method, headers: request.headers, body: request.body, signal: request.signal }); }); await io.get(url, null, {transport: 'logging'}); If options.transport names no registered transport, io.defaultTransport (the fetch transport) is used."
     },
     {
-      "id": 220,
+      "id": 221,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "See also",
@@ -1775,7 +1783,7 @@
       "text": "Core API Requests & options Response envelope Request keys & URLs"
     },
     {
-      "id": 221,
+      "id": 222,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "double-meh",
@@ -1783,7 +1791,7 @@
       "text": "[npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh double-meh is a modern, fetch-native HTTP I/O library for browsers and CLIs (Node, Bun, Deno) — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, defaults) so that use stays trivial: const person = await io.get(url). REST correctness — conditional writes, idempotency, problem+json, content negotiation — is a per-call one-liner, not a project. The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\". Why it might be for you: The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type — no resolveWithFullResponse-style flags. One envelope contract. {data, status, ok, headers, response} plus lazily-parsed validators, Link pagination, Retry-After, Server-Timing — and a thrown BadStatus carries the same shape, so error handling reads like success handling. Composable services. In-flight dedup and an app-governed cache (both on by default for GETs), verb-safety-aware retry, and a mock service that runs through the real pipeline — your tests need no server, and a mocked 503 really gets retried. Web-native streaming, both directions. Response streams, request streams, and {writable, readable, response} duplexes that drop straight into a stream-chain pipeline — plus parsed record iteration (JSONL / json-seq) and a reconnecting SSE client on top. Solid. Zero dependencies, ESM, bundled TypeScript typings, tested across Node, Bun, and Deno."
     },
     {
-      "id": 222,
+      "id": 223,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Examples",
@@ -1791,7 +1799,7 @@
       "text": "The everyday path — and the envelope when you need metadata: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); // parsed data const {data, etag} = await io.full.get('https://api.example.com/people/42'); Safe writes — the library lowers intent to the correct headers and refuses unsafe retries: // conditional update: If-Match from the read above; a lost race is a 412, not a lost write await io.put('https://api.example.com/people/42', {...data, email}, {ifMatch: etag}); // or the whole read → apply → conditional PUT loop, with 412 → re-read → retry built in await io.update('https://api.example.com/people/42', person => ({...person, email})); // effectively-once POST: one Idempotency-Key minted per logical op, reused across retries await io.post('https://api.example.com/orders', order, {idempotencyKey: true, retry: true}); Failures carry the envelope — problem+json is already parsed: try { await io.get('https://api.example.com/missing'); } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data?.detail); } Stream a request body up and the response back down through one duplex: const {writable, readable, response} = io.stream.put('https://api.example.com/bulk', {as: 'jsonl'}); source.pipeTo(writable); // request streams up const envelope = await response; // status/headers arrive before the body drains"
     },
     {
-      "id": 223,
+      "id": 224,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "The lay of the land",
@@ -1799,7 +1807,7 @@
       "text": "Verbs: get, head, post, put, patch, delete (+ del/remove), options — on the callable io, mirrored under io.full (envelopes) and io.stream (streams/duplexes). A reusable options bag makes an endpoint descriptor shared across verbs. Options lower intent: ifMatch, ifNoneMatch, idempotencyKey, accept, as, decode, timeout, retry, cache, track, bust, fields/sort/expand query builders — the full reference. Services: track (dedup + adopt), cache (TTL, 304 revalidation, pattern invalidation), retry (incl. polling), mock. Scope defaults per host with predicates, or isolate consumers entirely with io.create(). Code-forward: an inline prelude fires requests before the library loads; the library adopts them seamlessly — Concepts: code-forward. Extensible everywhere: transports, request/response inspectors (URL-scoped), data & MIME processors, lifecycle events."
     },
     {
-      "id": 224,
+      "id": 225,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Install",
@@ -1807,7 +1815,7 @@
       "text": "npm i double-meh ESM-only. CJS consumers can require('double-meh') on Node ≥ 20.19 (require(esm))."
     },
     {
-      "id": 225,
+      "id": 226,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Documentation",
@@ -1815,7 +1823,7 @@
       "text": "The canonical documentation lives in the project wiki — guides, concepts, cookbooks, and the per-module reference, with ranked search. Migrating from heya/io / heya/io-node? double-meh is their fetch-native successor — the feature parity map is in the repo at dev-docs/heya-io-parity.md."
     },
     {
-      "id": 226,
+      "id": 227,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "Release history",
@@ -1823,7 +1831,7 @@
       "text": "1.0.0 The initial release."
     },
     {
-      "id": 227,
+      "id": 228,
       "page": "../blob/main/README.md",
       "title": "double-meh",
       "heading": "License",

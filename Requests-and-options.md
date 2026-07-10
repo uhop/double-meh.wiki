@@ -46,13 +46,14 @@ For read-modify-write with automatic 412 conflict-retry, use [io.update](helpers
 
 ## Response
 
-| Option               | Meaning                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `stream`             | `true` → the bare body is the raw `ReadableStream` (see [Streaming](Concepts%3A-streaming)).                                         |
-| `accept`             | the `Accept` header (defaults to `application/json`).                                                                                |
-| `decode`             | force response parsing: `'json'` / `'text'` / `'blob'` / `'arrayBuffer'` / `'formData'`, or a function `(response, options) => any`. |
-| `onDownloadProgress` | `(info) => void`, `info = {loaded, total, lengthComputable}` — fires as response bytes arrive (buffered and streamed reads alike).   |
-| `ignoreBadStatus`    | do not throw on a non-2xx; the envelope is returned as-is.                                                                           |
+| Option               | Meaning                                                                                                                                                                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stream`             | `true` → the bare body is the raw `ReadableStream` (see [Streaming](Concepts%3A-streaming)).                                                                                                                                                                                                                    |
+| `accept`             | the `Accept` header (defaults to `application/json`).                                                                                                                                                                                                                                                           |
+| `decode`             | force response parsing: `'json'` / `'text'` / `'blob'` / `'arrayBuffer'` / `'formData'`, or a function `(response, options) => any`.                                                                                                                                                                            |
+| `onDownloadProgress` | `(info) => void`, `info = {loaded, total, lengthComputable}` — fires as response bytes arrive (buffered and streamed reads alike).                                                                                                                                                                              |
+| `onUploadProgress`   | same shape — meters request-body bytes handed to the transport (post-compression, real wire only). Stream bodies fire per chunk; a buffered body gets one completion event when the response arrives (`fetch` has no granular upload progress for buffered sends); `FormData`/`URLSearchParams` report nothing. |
+| `ignoreBadStatus`    | do not throw on a non-2xx; the envelope is returned as-is.                                                                                                                                                                                                                                                      |
 
 Malformed JSON on a JSON content-type throws `FailedIO` (the `SyntaxError` on `.cause`, the response
 attached); an **empty** body with a JSON content-type decodes to `undefined`.
