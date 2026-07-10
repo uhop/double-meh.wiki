@@ -26,6 +26,7 @@
 - [track](services-track)
 - [retry](services-retry)
 - [mock](services-mock)
+- [bundle](bundle)
 
 **Modules**
 
@@ -36,6 +37,7 @@
 - [sse](sse)
 - [storage backends](storage)
 - [compression encoders](encoders)
+- [Service Worker integration](sw)
 
 **Cookbook**
 

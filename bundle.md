@@ -32,14 +32,14 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 
 ## Configuration
 
-| Knob           | Default | Meaning                                                                                                                                    |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `url`          | `''`    | The default bundler endpoint; bundling is inert until set.                                                                                 |
-| `waitTime`     | `20`    | Auto-flush window of the default bundle, ms.                                                                                               |
-| `maxSize`      | `20`    | A window reaching this flushes immediately; larger flushes chunk.                                                                          |
-| `minSize`      | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                      |
-| `maxWait`      | `500`   | Safety auto-flush for named bundles, ms.                                                                                                   |
-| `writeThrough` | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-bundle"`) so a service worker can serve them to unadorned `fetch()`. |
+| Knob           | Default | Meaning                                                                                                                                                                           |
+| -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`          | `''`    | The default bundler endpoint; bundling is inert until set.                                                                                                                        |
+| `waitTime`     | `20`    | Auto-flush window of the default bundle, ms.                                                                                                                                      |
+| `maxSize`      | `20`    | A window reaching this flushes immediately; larger flushes chunk.                                                                                                                 |
+| `minSize`      | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                                                             |
+| `maxWait`      | `500`   | Safety auto-flush for named bundles, ms.                                                                                                                                          |
+| `writeThrough` | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-shared"` — the [SW integration](sw) shared tier) so a service worker can serve them to unadorned `fetch()`. |
 
 Multiple bundlers select by URL: `io.bundle.register({url: '/api-bundle', match: '/api/'})` — `match` is a prefix, RegExp, or predicate; first match wins, `io.bundle.url` is the catch-all.
 
