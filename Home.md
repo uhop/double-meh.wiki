@@ -42,13 +42,49 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
   negotiation, query builders.
 - **Zero dependencies. ESM. Browser · Node · Bun · Deno.**
 
-## Start here
+## Documentation
 
-- [Getting started](Getting-started) — install and your first requests.
-- [Core API](Core-API) — verbs, the callable `io`, `io.full`, `io.stream`, the return model.
-- [Requests & options](Requests-and-options) — the full option reference.
-- [Streaming](Concepts%3A-streaming) — `stream`, `io.stream.get`, the write duplexes, plus
-  [records](records) and [SSE](sse).
-- **Cookbooks** — practical recipes; see the sidebar (start with [Basics](Cookbook%3A-basics)).
+**Guides**
 
-Migrating from `heya/io` / `heya/io-node`? See the [feature parity map](Heya-io-parity).
+- [Getting started](Getting-started) — install and your first requests
+- [Core API](Core-API) — verbs, the callable `io`, `io.full`, `io.stream`, the return model
+- [Requests & options](Requests-and-options) — the full option reference
+- [Heya-io parity](Heya-io-parity) — the feature map for migrating from `heya/io` / `heya/io-node`
+
+**Concepts**
+
+- [Return model](Concepts%3A-return-model) — the method declares the shape, options tune behavior
+- [The pipeline](Concepts%3A-the-pipeline) — prepare → inspectors → track → services → transport
+- [Streaming](Concepts%3A-streaming) — `io.stream.get` and the write duplexes
+- [Response envelope](envelope) — the one envelope contract, shared with `BadStatus`
+- [Events](events) — progress in both directions
+- [Code‐forward](Concepts%3A-code-forward) — the `__doubleMeh` prelude protocol
+- [Pluggable envelopes](Concepts%3A-pluggable-envelopes) — custom error payload shapes
+
+**Services**
+
+- [cache](services-cache) — TTL, 304 revalidation, pattern invalidation
+- [track](services-track) — run-level GET dedup, prefetch, `adopt`
+- [retry](services-retry) — verb-aware retries and polling
+- [mock](services-mock) — intercept without a server
+- [bundle](bundle) — transparent request bundling
+
+**Modules**
+
+- [fetch transport](transports-fetch) — the default wire
+- [keys & URLs](key) — canonical request identity
+- [helpers](helpers) — `update`, `paginate`, `getByIds`
+- [records](records) — JSONL / `json-seq` iteration
+- [sse](sse) — the reconnecting SSE client
+- [storage backends](storage) — memory, fs, sqlite, Cache API
+- [compression encoders](encoders) — gzip/deflate, opt-in br/zstd
+- [Service Worker integration](sw) — the page half of the SW contract
+
+**Cookbook**
+
+Practical recipes — start with [Basics](Cookbook%3A-basics), then
+[requests & responses](Cookbook%3A-requests-and-responses),
+[caching](Cookbook%3A-caching), [deduping & prefetch](Cookbook%3A-deduping-and-prefetch),
+[retries](Cookbook%3A-retries), [mocking](Cookbook%3A-mocking),
+[streaming pipelines](Cookbook%3A-streaming-pipelines),
+[conditional writes](Cookbook%3A-conditional-writes), and [multiple APIs](Cookbook%3A-multiple-apis).

@@ -1066,9 +1066,9 @@
       "id": 132,
       "page": "Home",
       "title": "double-meh",
-      "heading": "Start here",
-      "anchor": "start-here",
-      "text": "Getting started — install and your first requests. Core API — verbs, the callable io, io.full, io.stream, the return model. Requests & options — the full option reference. Streaming — stream, io.stream.get, the write duplexes, plus records and SSE. Cookbooks — practical recipes; see the sidebar (start with Basics). Migrating from heya/io / heya/io-node? See the feature parity map."
+      "heading": "Documentation",
+      "anchor": "documentation",
+      "text": "Guides Getting started — install and your first requests Core API — verbs, the callable io, io.full, io.stream, the return model Requests & options — the full option reference Heya-io parity — the feature map for migrating from heya/io / heya/io-node Concepts Return model — the method declares the shape, options tune behavior The pipeline — prepare → inspectors → track → services → transport Streaming — io.stream.get and the write duplexes Response envelope — the one envelope contract, shared with BadStatus Events — progress in both directions Code‐forward — the doubleMeh prelude protocol Pluggable envelopes — custom error payload shapes Services cache — TTL, 304 revalidation, pattern invalidation track — run-level GET dedup, prefetch, adopt retry — verb-aware retries and polling mock — intercept without a server bundle — transparent request bundling Modules fetch transport — the default wire keys & URLs — canonical request identity helpers — update, paginate, getByIds records — JSONL / json-seq iteration sse — the reconnecting SSE client storage backends — memory, fs, sqlite, Cache API compression encoders — gzip/deflate, opt-in br/zstd Service Worker integration — the page half of the SW contract Cookbook Practical recipes — start with Basics, then requests & responses, caching, deduping & prefetch, retries, mocking, streaming pipelines, conditional writes, and multiple APIs."
     },
     {
       "id": 133,
