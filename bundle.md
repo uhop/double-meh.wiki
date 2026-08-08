@@ -40,6 +40,7 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 | `minSize`      | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                                                             |
 | `maxWait`      | `500`   | Safety auto-flush for named bundles, ms.                                                                                                                                          |
 | `writeThrough` | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-shared"` — the [SW integration](sw) shared tier) so a service worker can serve them to unadorned `fetch()`. |
+| `streaming`    | `false` | Ask the bundler for the streamed `+jsonl` framing and resolve each waiter as its part arrives. See [Streaming](#streaming).                                                       |
 
 Multiple bundlers select by URL: `io.bundle.register({url: '/api-bundle', match: '/api/'})` — `match` is a prefix, RegExp, or predicate; first match wins, `io.bundle.url` is the catch-all.
 
@@ -49,13 +50,30 @@ GET only; streaming (`io.stream`, records, SSE) and `bust` requests never bundle
 
 Everything composes: auth inspectors enrich the bundle PUT like any request, `io.inFlight`/events count _logical_ requests, a failed PUT rejects every waiter with a `FailedIO` (cause attached), a bundler-side per-part failure (`synthetic: true`) becomes that caller's `FailedIO`, and a genuine upstream 4xx/5xx part throws the usual `BadStatus` with the parsed body.
 
+## Streaming
+
+By default a bundle resolves all at once: the response arrives, the envelope is unpacked, every waiter settles. With `io.bundle.streaming = true` the send instead offers `application/vnd.double-meh.bundle+jsonl`, and a bundler that speaks it flushes parts as their upstreams complete — **each waiter resolves the moment its own part lands**, so one slow upstream stops holding the whole window hostage.
+
+```js
+io.bundle.streaming = true; // or per bundler: io.bundle.register({url, match, streaming: true})
+```
+
+Nothing else changes. Parts, ids, caching, `writeThrough`, synthetic-part errors and `BadStatus` mapping all behave identically — only the arrival timing differs. The `Accept` offers both types, so a bundler that answers the buffered `+json` anyway is handled transparently and you lose nothing but the early delivery.
+
+Two things worth knowing before turning it on:
+
+- **It costs compression.** Parts only arrive early if the server flushes its compressor per part, which measures +25% bytes at 10 parts and +57% at 50 versus one-shot gzip. Compression locality is the reason bundling beats HTTP/2 in the first place, so this is a real trade — stream when part latencies are uneven enough that time-to-first-part matters more than bytes. That is why the default is `false`.
+- **Parts arrive in completion order**, not request order. Correlation has always been by `id`, so nothing breaks; just do not infer order from the wire.
+
 ## Bundles from any endpoint
 
 The unbundler keys on the response MIME type (`application/vnd.double-meh.bundle+json`), not on the endpoint — **any** response shaped as a bundle is unpacked: parts with waiters resolve them; unclaimed parts are treated as prefetches and adopt-seeded into the cache for future requests. Pair with `io.bundle.fly(['/api/x'])` to hold a promise for a part you expect some endpoint to push.
 
+This inspector handles the buffered form only, and matches the content type by **essence** rather than prefix — `…bundle+json` is a string prefix of `…bundle+jsonl`, so a `startsWith` test would unpack a streamed body as if it were a document. Streamed bundles are read by the send itself, not by the inspector, so a `+jsonl` payload pushed from an unrelated endpoint is not adopted.
+
 ## The wire format (v1)
 
-Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json`; envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record; the reference implementation is the `bundle` route of the test-server fixtures plugin.
+Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json` (or `…+jsonl` when streamed — a `{"v":1}` header line then one part per line, same part shape, so `v` stays 1 and the content type is the discriminator); envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record; the reference implementation is the `bundle` route of the test-server fixtures plugin.
 
 ## See also
 
