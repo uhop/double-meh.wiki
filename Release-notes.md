@@ -5,6 +5,48 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.1.0 — 2026-08-08
+
+**Streamed bundles.** The [bundle service](bundle) gained `streaming` (default `false`, settable
+globally as `io.bundle.streaming` or per bundler in `register()`). With it on, the send offers
+`application/vnd.double-meh.bundle+jsonl` alongside the buffered type, and a bundler that speaks it
+flushes parts as their upstreams complete — **each waiter resolves the moment its own part lands**
+rather than after the whole envelope, so one slow upstream no longer holds a window hostage. The
+framing is JSON Lines: a `{"v":1}` header line, then one part per line. Nothing else moves — part
+shapes, ids, caching, `writeThrough`, synthetic-part errors and `BadStatus` mapping are identical
+to the buffered path, and a bundler that answers `+json` anyway is handled transparently, losing
+only the early delivery.
+
+**The version did not move with the framing.** Because the parts are byte-identical, bumping `v`
+would have falsely signalled a payload change and forced a version branch into every future client.
+`v` stays `1` and the **content type is the discriminator** — which put a hazard in the middle of
+the design: `…bundle+json` is a string _prefix_ of `…bundle+jsonl`, so the existing
+`startsWith` test in the unbundling inspector would have unpacked a streamed body as a buffered
+one. Both sides now compare the content-type essence, and both this repo and
+`double-meh-bundler` carry a regression test for it.
+
+**It is opt-in because it costs compression.** Parts only arrive early if the server flushes its
+compressor per part, and that flush measures **+25% bytes at 10 parts, +39% at 20, +57% at 50**
+against one-shot gzip of the buffered envelope. Compression locality is the win that made bundling
+beat HTTP/2 in the first place, so this is a real trade rather than a free upgrade: stream when part
+latencies are uneven enough that time-to-first-part outweighs bytes. Parts also arrive in
+**completion order**, not request order — correlation has been by `id` since 1.0.0 precisely to
+allow this — and base64 parts are still held to the end so text parts stay contiguous in one
+compression window.
+
+`double-meh/services/bundle.js` now also exports `BUNDLE_JSONL_MIME`. The server counterpart is
+`double-meh-bundler`'s own `streaming` option, which declines to stream whenever a `processBundle`
+transform is configured — that transform needs the whole envelope, and silently skipping a
+configured transform (it may be redacting) is worse than not streaming.
+
+**Internal.** Tests: 266 / 728 on Node and Bun, 270 / 732 on Deno, plus real-Chromium suites over
+HTTP/1.1 (237 / 534) and HTTP/2 (239 / 539). The streamed path is covered end-to-end — a wire test
+against the reference bundler fixture asserts a fast part resolves while a 250ms part is still
+upstream — alongside unit tests for negotiation, mid-stream resolution, per-part synthetic failures,
+missing parts, buffered fallback, and the prefix-collision regression. `ARCHITECTURE.md` and
+`AGENTS.md` picked up `records.js` and `sse.js`, which had been missing from the module maps since
+they were added, and the new `services/bundle.js` → `records.js` edge.
+
 ## 1.0.0 — 2026-08-07
 
 The initial release. `double-meh` is a zero-dependency, ESM-only HTTP I/O library built on `fetch`,
