@@ -65,7 +65,9 @@ An async iterable of **rows** across a paged collection — the request fires on
 3. **Offset** — an envelope echoing a numeric `offset` advances by `items.length` (never by the requested limit — servers clamp), reuses the echoed effective `limit`, and stops at `offset + items.length >= total`, on a page shorter than `limit`, or on an empty page.
 4. **Bare arrays** — pages by the `Link` response header (`rel="next"`), GitHub-style.
 
-The page array is `data` in an envelope (`{data, offset, limit, total?, links?}`) or the body itself; anything else throws `FailedIO`. A continuation that repeats a page (a self-referential `next`, a stuck cursor) also throws `FailedIO` instead of looping forever.
+They are tried **in that order, per response**: an envelope carrying more than one signal — a `links` object _and_ a `cursor`, say — is paged by the first shape that matches, so body links outrank a cursor, which outranks an offset.
+
+The page array is `data` in an envelope (`{data, offset, limit, total?, links?}`) or the body itself; anything else throws `FailedIO`. A continuation that repeats a page — a self-referential `next`, a stuck cursor, or an `offset` that fails to advance — also throws `FailedIO` instead of looping forever. The offset check matters most against a server that silently ignores an `offset` parameter it does not recognize: every page then looks like the first, and only the non-advancing check ends the walk.
 
 ```js
 // start at a specific page and size — the page option lowers to ?offset=&limit=
