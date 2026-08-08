@@ -76,6 +76,10 @@ a transferred `ReadableStream` (its `stream` capability in the `io:hello` reply 
 one), and the tier fills from its own copy behind you. A worker that cannot transfer streams answers
 buffered anyway, so the call never has to check first.
 
+Relative URLs are resolved against the page before they cross the channel — the worker's own base is
+its script URL, which is a different directory, so it could not resolve them correctly on your
+behalf.
+
 Constraints, by construction: request bodies do not cross the channel (writes throw `FailedIO` —
 interactive traffic belongs on the default [fetch transport](transports-fetch)), abort signals and
 progress events do not cross either, and DevTools network attribution moves to the SW. Responses
