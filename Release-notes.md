@@ -5,6 +5,32 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.1.1 — 2026-08-08
+
+**`io.paginate` cannot loop forever on a stuck offset.** The links arm already guarded against a
+repeated page with a `visited` set, and the cursor arm with `lastCursor`; the offset arm had neither,
+so a server that echoes a fixed `offset` — the shape produced by ignoring an `offset` parameter it
+does not recognize — kept the walk re-yielding the same rows indefinitely. The computed offset is now
+checked for strict advance and a non-advancing one throws `FailedIO: io.paginate: the offset repeats
+a page`, matching what the other two arms already did. The check compares the _computed_ offset rather
+than the server's echoed one, which also catches an oscillating echo that a
+compare-against-previous would miss. The wiki had promised this behaviour ("throws `FailedIO` instead
+of looping forever") while naming only `next` and cursor, so the documentation was ahead of the code.
+
+**Paging precedence is now written down.** The four shapes are tried in order per response — body
+`links`, `cursor`, numeric `offset`, then the `Link` response header — so an envelope carrying two
+signals is paged by the first that matches, and a body carrying none of the three falls through to
+the header rather than ending the walk. Behaviour is unchanged; only the documentation is new.
+
+**Internal.** Two tests added, one of them covering the _cursor_ repeat guard, which had shipped
+untested. The guard is negative-controlled: weakening its comparison hangs the suite, which is how
+the test is known to exercise it. Nullish guards across `src/` moved to optional chaining where a
+`typeof` conjunct already excluded the falsy scalars — checked for equivalence before applying, and
+deliberately not applied to predicate return positions. `dev-docs/design.md` gained an
+endpoint-adapters section, with [Cookbook: adapting endpoints](Cookbook%3A-adapting-endpoints) as its
+task-oriented companion. Gate: 268 / 734 on Node and Bun, 272 / 738 on Deno, Chromium 239 / 540 over
+HTTP/1.1 and 241 / 545 over HTTP/2.
+
 ## 1.1.0 — 2026-08-08
 
 **Streamed bundles.** The [bundle service](bundle) gained `streaming` (default `false`, settable
