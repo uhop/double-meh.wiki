@@ -32,7 +32,10 @@ for LLM APIs).
 A dropped connection reconnects automatically, EventSource-style:
 
 - The delay is `io.sse.reconnectDelay` (3000 ms) by default; a per-call number sets it
-  (`{reconnect: 500}`), and the server's `retry:` hint overrides it.
+  (`{reconnect: 500}`), and the server's `retry:` hint overrides it. Per the spec, only an
+  ASCII-digits value counts — anything else (an empty or malformed field) is ignored rather than
+  coerced, and a value past `setTimeout`'s 32-bit ceiling is clamped to it. Both routes otherwise
+  collapse the delay to ~0 and turn a reconnect into a storm.
 - Each reconnect carries the `Last-Event-ID` header so the server can resume the stream. Seed a
   resume across process restarts with `{lastEventId: savedId}`.
 - `{reconnect: false}` reads one connection and ends when the stream closes.

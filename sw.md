@@ -35,7 +35,7 @@ io.sw.supported; // Service Workers exist in this environment
 io.sw.connected; // a SW answered the handshake
 io.sw.contract; // the contract version it answered with
 io.sw.version; // the SW's own version string
-io.sw.capabilities; // e.g. ['cache', 'coalesce', 'bundle', 'invalidate', 'version', 'transport']
+io.sw.capabilities; // e.g. ['cache', 'coalesce', 'bundle', 'invalidate', 'version', 'transport', 'stream']
 
 await io.sw.hello(); // re-announce manually: the state on reply, null on timeout or no SW
 ```

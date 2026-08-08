@@ -5,6 +5,48 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.2.0 — 2026-08-08
+
+**Streamed bodies over the `sw` transport.** A request through `{transport: 'sw'}` used to come back
+as one `ArrayBuffer` no matter what shape asked for it. The body is now negotiated per request: any
+call that sets `stream` — `io.stream.*`, `io.records.*` — asks the worker to transfer a live
+`ReadableStream`, so records arrive as the server produces them instead of after the last byte.
+Parsed and envelope calls keep the buffered default deliberately: buffered is the path where the
+worker seeds its shared Cache API tier _before_ it replies, and that ordering is what lets a prefetch
+survive a navigation. A worker that cannot transfer streams answers buffered anyway, so asking never
+needs a capability check, and a client that never asks sees byte-identical v1 traffic — which is why
+this widened the contract without moving `CONTRACT_VERSION`. The flag discriminates, exactly as the
+content type does for the bundler's `+jsonl` framing. Lockstep with `double-meh-sw`.
+
+**A malformed SSE `retry:` no longer storms reconnects.** The field was read with `Number(value)`,
+but `Number('')` is `0` — so a server emitting an empty `retry:` collapsed the reconnect delay to
+zero and produced 77 connections in 150 ms. The parser now accepts only ASCII digits, per the spec.
+The fix grew a second half during verification: a digits-only value past `setTimeout`'s 32-bit
+ceiling is substituted with a delay of `1`, which is the same storm by another route and a
+pre-existing hole that every earlier validity check passed. The final form is a digits test plus a
+clamp.
+
+**`{transport: 'sw'}` resolves relative URLs against the page.** `io:fetch` carried whatever
+`buildUrl` produced, and `buildUrl` returns the URL unchanged when there is no query — so a relative
+URL crossed the channel relative, and the worker resolved it against _its own script_. Demonstrated
+in Chromium from `/deep/page.html`: `fetch('api/rel')` hit `/deep/api/rel` while the same URL through
+the transport hit `/api/rel`, silently, with a 200 — and adding one query parameter made it correct
+again, because that is `buildUrl`'s absolutizing branch. The transport now sends `absoluteUrl(url)`,
+newly exported from `double-meh/key.js`: resolution only, not `canonicalUrl`, which sorts the query
+and drops the hash — right for an identity key, wrong for a URL about to be fetched. Only the page
+can do this; the worker has no way to learn the page's base. The two bases coincide whenever the page
+and the worker script share a directory, which is why flat deployments were correct by accident and
+the defect hid from every existing test.
+
+**Internal.** The streamed path arrived with a coverage hole worth naming: the fake worker in the
+test suite gated its streamed reply on the same platform probe the real worker uses, so Node and Deno
+only ever exercised the streamed branch and Bun (which cannot transfer a `ReadableStream`) only the
+buffered one — no runtime tested a streamed ask against a non-streaming worker, which is the design's
+whole safety claim. Deleting the negotiation left the entire suite green. The gate is now injectable
+in the double, so the fallback is deterministic everywhere, and a liveness assertion distinguishes
+the two paths, which are otherwise indistinguishable from the caller's side. `ARCHITECTURE.md`'s
+dependency graph gained the `src/sw.js → src/key.js` edge it had been missing.
+
 ## 1.1.1 — 2026-08-08
 
 **`io.paginate` cannot loop forever on a stuck offset.** The links arm already guarded against a
