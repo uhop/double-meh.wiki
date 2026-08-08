@@ -64,12 +64,22 @@ cannot:
 ```js
 // prefetch: the result lands in the page cache AND the SW's shared tier
 await io.get('/api/dashboard', null, {transport: 'sw'});
+
+// streamed: the worker transfers a live ReadableStream instead of buffering the whole body
+const body = await io.stream.get('/api/export', null, {transport: 'sw'});
 ```
+
+**Body shape follows the namespace**, as everywhere else in the library. A parsed or envelope call
+takes the buffered default, where the worker seeds its shared tier _before_ it replies — that
+ordering is what makes the prefetch survive a navigation. `io.stream.*` instead asks the worker for
+a transferred `ReadableStream` (its `stream` capability in the `io:hello` reply says it can send
+one), and the tier fills from its own copy behind you. A worker that cannot transfer streams answers
+buffered anyway, so the call never has to check first.
 
 Constraints, by construction: request bodies do not cross the channel (writes throw `FailedIO` —
 interactive traffic belongs on the default [fetch transport](transports-fetch)), abort signals and
 progress events do not cross either, and DevTools network attribution moves to the SW. Responses
-re-mint from the transferred bytes through the normal pipeline — decode, cache, track, and
+re-mint from the transferred body through the normal pipeline — decode, cache, track, and
 inspectors all apply.
 
 ## The shared cache tier
