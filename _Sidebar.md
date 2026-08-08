@@ -53,3 +53,4 @@
 - [Streaming pipelines](Cookbook%3A-streaming-pipelines)
 - [Conditional writes](Cookbook%3A-conditional-writes)
 - [Multiple APIs](Cookbook%3A-multiple-apis)
+- [Adapting endpoints](Cookbook%3A-adapting-endpoints)
