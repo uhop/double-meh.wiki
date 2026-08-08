@@ -46,7 +46,8 @@ const fresh = await io.get('https://api.example.com/config', null, {cache: false
 `io.cache.theDefault` — a boolean or a predicate `(options) => boolean` — decides which GETs are cached when a request does not say. The shipped default is `options => !options.transport` (every GET on the default transport). A per-request `cache` option always wins; `cache: true` pulls a request back in when the default excludes it.
 
 ```js
-io.cache.theDefault = options => options.url.startsWith('https://api.example.com/'); // narrow it
+// String(): io.run / io.adopt pass options through raw, so url may be a URL instance or absent
+io.cache.theDefault = options => String(options.url).startsWith('https://api.example.com/');
 io.cache.theDefault = false; // nothing is cached unless a request passes cache: true / {ttl: ms}
 ```
 

@@ -50,6 +50,7 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 - [Core API](Core-API) — verbs, the callable `io`, `io.full`, `io.stream`, the return model
 - [Requests & options](Requests-and-options) — the full option reference
 - [Heya-io parity](Heya-io-parity) — the feature map for migrating from `heya/io` / `heya/io-node`
+- [Release notes](Release-notes) — the long-form release history
 
 **Concepts**
 

@@ -23,8 +23,12 @@ await io.get('https://example.com/c', null, {cache: false}); // straight to the 
 `io.cache.theDefault` — a boolean or a predicate `(options) => boolean` — decides which requests are cached when they don't say. The shipped default is `options => !options.transport`: every GET on the default transport.
 
 ```js
-io.cache.theDefault = options => options.url.startsWith('https://api.example.com/');
+io.cache.theDefault = options => String(options.url).startsWith('https://api.example.com/');
 ```
+
+Coerce with `String()` rather than calling `options.url.startsWith` directly: the verbs normalize
+`url` to a string, but `io.run` and `io.adopt` pass their options through untouched, so a predicate
+can be handed a `URL` instance or an absent `url` and would throw on a bare method call.
 
 ## App-governed TTL
 
