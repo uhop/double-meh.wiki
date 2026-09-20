@@ -354,9 +354,13 @@ it to the matching call, which keeps it usable for whatever a server actually re
 
 The verb is a declaration, not a guarantee, and that cuts both ways: plenty of running systems
 write on a GET, a page-load beacon being the usual one. So the question to ask of anything in the
-section is not which verb it uses but what it does, because the section runs before the
-application has decided anything. A call with an effect is performed on every page load, whether
-or not the application ever asks for its result.
+section is what it does, not which verb it uses, because the section runs before the application
+has decided anything. A call with an effect is performed on every page load, whether or not the
+application ever asks for its result.
+
+Such a call usually wants no hand-over at all, and the answer is to leave it out of the protocol.
+The section is an ordinary script: `fetch` the beacon and push nothing onto the queues. Only what
+you register becomes a hand-over, so a call nobody will ask for later simply stays a `fetch`.
 
 What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because
 collapsing two `POST` calls the library happened to see together would be wrong. Reserving
