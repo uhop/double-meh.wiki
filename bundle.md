@@ -35,6 +35,7 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 | Knob           | Default | Meaning                                                                                                                                                                           |
 | -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `url`          | `''`    | The default bundler endpoint; bundling is inert until set.                                                                                                                        |
+| `method`       | `'PUT'` | The envelope's verb. See [Why the envelope is a PUT](#why-the-envelope-is-a-put).                                                                                                 |
 | `waitTime`     | `20`    | Auto-flush window of the default bundle, ms.                                                                                                                                      |
 | `maxSize`      | `20`    | A window reaching this flushes immediately; larger flushes chunk.                                                                                                                 |
 | `minSize`      | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                                                             |
@@ -43,6 +44,28 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 | `streaming`    | `false` | Ask the bundler for the streamed `+jsonl` framing and resolve each waiter as its part arrives. See [Streaming](#streaming).                                                       |
 
 Multiple bundlers select by URL: `io.bundle.register({url: '/api-bundle', match: '/api/'})` — `match` is a prefix, RegExp, or predicate; first match wins, `io.bundle.url` is the catch-all.
+
+## Why the envelope is a PUT
+
+A bundle request is a read of many resources, so `QUERY` (RFC 10008) describes it better than
+`PUT` does, and a `QUERY` envelope would be cacheable in principle — which is the whole appeal.
+The default stays `PUT` because the envelope is the one part of bundling an intermediary sees, and
+shared caches key on method and URI without partitioning on a body. Until an edge understands
+`QUERY`, a `QUERY` envelope buys nothing and risks a proxy that allowlists methods rejecting it
+outright.
+
+So it is an option rather than a constant. A deployment whose edge handles `QUERY` flips one
+setting:
+
+```js
+io.bundle.method = 'QUERY';
+```
+
+Note what this does **not** change: parts are fields in a JSON document, never requests on the
+wire, so no intermediary ever sees a part's verb. Bundling is therefore a way to get
+`QUERY`-shaped reads answered today without any proxy or cache having to understand `QUERY` —
+the query never leaves the payload. Parts are GET-only for now; carrying a body per part is a
+change to [the wire format](#the-wire-format-v1), which the bundler has to agree to.
 
 ## What is (and isn't) bundled
 

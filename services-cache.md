@@ -10,6 +10,14 @@ const b = await io.get('https://example.com/users/42');
 // second call is served from the cache, no network request
 ```
 
+## What is cacheable
+
+`GET` and `QUERY`: the safe, idempotent reads, which are the only ones where sharing one stored
+response is sound. A `QUERY` is keyed by its body as well as its URL, so two sets of criteria are
+two entries; one whose body cannot be hashed — a stream, a `Blob`, `FormData` — is not cached
+at all unless it states a [`variant`](key#saying-the-identity-yourself). `POST`, `PUT`, `PATCH`,
+and `DELETE` are never cached, whatever options they carry.
+
 ## On by default, opting out
 
 GETs are cached by default; `cache: false` opts a request out. Use `cache: {ttl}` (milliseconds) to override the default TTL, or `cache: true` to force caching for a request the default predicate excludes. Hard gates apply regardless: only GET is ever cached (`cache: true` on a POST does nothing), and `stream: true` or [`bust`](key) requests are never stored.

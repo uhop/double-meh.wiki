@@ -34,6 +34,41 @@ io.makeKey({url: 'https://api.example.com/x', accept: 'text/csv'});
 // 'GET https://api.example.com/x accept=text/csv'
 ```
 
+### The body dimension
+
+A method that is **safe and carries a body** is identified by that body, because that is where its
+criteria live. `QUERY` is the one such verb today, and its key gains a hash of the request data:
+
+```js
+io.makeKey({method: 'QUERY', url: 'https://api.example.com/x', data: {q: 'a'}});
+// 'QUERY https://api.example.com/x body=1hq304j'
+```
+
+Two rules follow. The hash is over the data **as you pass it**, so two objects that differ only in
+key order are two identities; pass the same shape on both sides of a hand-over. And a body whose
+serialization is not stable — a stream, a `Blob`, `FormData` — contributes nothing, so such a
+request is neither deduped nor cached, rather than sharing a key that ignores its body.
+
+Unsafe verbs keep a body-free key. Nothing shares a `POST` on its own, so the body would change
+an identity only a hand-over consults.
+
+```js
+io.makeKey({method: 'POST', url: 'https://api.example.com/x', data: {q: 'a'}});
+// 'POST https://api.example.com/x'
+```
+
+### Saying the identity yourself
+
+`variant` sets the body component directly, for any verb. It is how a request whose body cannot be
+hashed still takes part, and how two hand-overs to one URL stay apart:
+
+```js
+io.makeKey({method: 'POST', url: 'https://api.example.com/x', variant: 'invoices'});
+// 'POST https://api.example.com/x body=invoices'
+```
+
+Two calls sharing a `variant` share a key, so it is a statement about identity, not a label.
+
 ## `io.buildUrl(options)`
 
 Builds the query from the options and merges it into `options.url` via `new URL()` (relative URLs resolve against `location.href` where one exists). Parameters already on the URL are kept and the new ones appended after them; unlike the key, the sent URL keeps the query in insertion order. A `#fragment` survives, with the query inserted **before** it.

@@ -369,6 +369,9 @@ library honors it whatever the verb. An unreserved `POST` behaves as it always h
 ones are two requests.
 
 A target is keyed by **the method, the canonical URL with its query, and a non-default `Accept`**.
+A safe verb that carries a body — `QUERY` — adds a hash of that body, and any verb can state
+the body component itself with `variant`, which is how two hand-overs to one URL stay apart. For
+more information, see [Request keys](key).
 
 **The target declares the verb; the `fetch` call performs it.** They are two separate statements
 and nothing checks that they agree. A string target is shorthand for `{url: target}`, which means

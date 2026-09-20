@@ -1,6 +1,8 @@
 # Track
 
-`io.track` deduplicates in-flight requests at the run level: concurrent identical GETs share a single decoded envelope instead of each hitting the network and reparsing the body.
+`io.track` deduplicates in-flight requests at the run level: concurrent identical reads share a single decoded envelope instead of each hitting the network and reparsing the body.
+
+Sharing is limited to the safe, idempotent verbs, `GET` and `QUERY`, because one decoded envelope may only stand in for a request that could have been repeated. A `QUERY` is keyed by its body too, so concurrent calls collapse per set of criteria rather than per URL; a body that cannot be hashed is never shared unless it states a [`variant`](key#saying-the-identity-yourself).
 
 ```js
 import io from 'double-meh';

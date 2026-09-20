@@ -54,6 +54,7 @@ await io.post('/units', {name: 'unit-1'}, {query: {dept: deptId}});
 | `io.records.get(url)`              | an async iterable of parsed [records](records) (JSONL / `json-seq`; also `.post`)                     |
 | `io.sse(url)`                      | an async iterable of [Server-Sent Events](sse), with reconnect                                        |
 | `io.head(url)` / `io.options(url)` | the full envelope (metadata verbs — no body, so `data` is `undefined`)                                |
+| `io.query(url, criteria)`          | the parsed data of a safe read whose criteria ride in the body — see [Request keys](key)              |
 
 The bare verb _is_ the envelope's `.data`: `io.get(url)` ≡ `(await io.full.get(url)).data`. Options
 tune behavior, **never** the return type.
