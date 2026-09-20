@@ -59,7 +59,7 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 - [Streaming](Concepts%3A-streaming) — `io.stream.get` and the write duplexes
 - [Response envelope](envelope) — the one envelope contract, shared with `BadStatus`
 - [Events](events) — progress in both directions
-- [Code‐forward](Concepts%3A-code-forward) — the `__doubleMeh` prelude protocol
+- [Code‐forward](Concepts%3A-code-forward) — work before the page loads, and the `__doubleMeh` protocol
 - [Pluggable envelopes](Concepts%3A-pluggable-envelopes) — custom error payload shapes
 
 **Services**

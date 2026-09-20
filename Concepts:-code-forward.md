@@ -1,88 +1,275 @@
 # code‐forward
 
-Code-forward lets a page **fire requests and apply config before `double-meh` (or your app) has
-finished loading**, then adopts the results seamlessly — the network never waits on
-script-download → parse → execute. It is driven by a single global, `globalThis.__doubleMeh`.
+Code-forward is a page-loading technique. A small inline script at the very top of the document
+runs before anything else the page loads, and does the work that would otherwise wait for the
+application: it starts requests, and it marks the document so that the first paint is already
+correct.
 
-```js
-import io from 'double-meh'; // installs code-forward automatically
+**You do not need `double-meh` to use code-forward.** The technique belongs to the page, and most
+of it is plain platform code. Marking the document before it paints needs nothing else at all.
+Starting a request early is a plain `fetch`, and on a cacheable response the browser's HTTP cache
+may carry the answer forward by itself.
+
+What an I/O library adds is adoption. For the application's own call to resolve from a request the
+section already fired, whatever owns that call has to know the request happened. `double-meh` is
+built for this. It watches one global, `globalThis.__doubleMeh`, takes whatever the section left
+there, and feeds it into the same track and cache machinery an ordinary call uses. The call site
+keeps its ordinary form, and the answer is already waiting when it runs.
+
+## Where the script goes
+
+The section is an inline classic `<script>` in the document `<head>`:
+
+```html
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Example dashboard</title>
+    <script>
+      // the code-forward section
+    </script>
+    <style>
+      /* optional: the rules the section talks to, inlined so they arrive with it */
+    </style>
+    <!-- the rest of the head: stylesheets, the application's own scripts -->
+  </head>
+  <body>
+    <!-- whatever markup the page needs -->
+  </body>
+</html>
 ```
+
+**Move it as far forward as the document allows.** The gain is the interval between the section and
+the application's first line of code, so anything the parser meets ahead of the section comes
+straight out of that interval. Two things have a claim to the space above it: the character-encoding
+declaration, which the parser needs inside the first 1024 bytes, and the title. Everything else
+costs.
+
+Two placements keep the syntax and lose most of the benefit:
+
+- **After a `<link rel="stylesheet">`.** An inline classic script that follows a pending stylesheet
+  waits for that stylesheet to load before it runs.
+- **After a parser-blocking `<script src="…">`.** Classic scripts run in document order, so the
+  section waits for that file to download and execute.
+
+Putting the section at the end of `<head>`, or anywhere in `<body>`, is the same mistake at full
+size. By then the application's own scripts have started, and there is nothing left to get ahead
+of.
+
+## What has not happened yet
+
+The section runs while the parser is still inside `<head>`. That position is what makes the code
+look the way it does; none of it is a rule imposed by any library:
+
+- **There is no DOM below it.** The parser has not reached `<body>`, so `document.body` is `null`
+  and nothing the document declares later can be found. `document.documentElement` — the `<html>`
+  element — is the one node that already exists.
+- **No CSS has applied and nothing has painted.**
+- **No other script has run.** No framework, no application module, no `double-meh`.
+
+Two constraints follow. The section can have **no dependencies**, because there is nothing to import
+from and no time to fetch one. And it has to be a **classic `<script>`**: a module is deferred,
+which places it after the parse the technique exists to get ahead of.
+
+What is there instead is the whole platform, which needed no loading:
+
+- **The primordials** — `Date`, `RegExp`, `JSON`, `URL`, `URLSearchParams`, `Promise`, `Intl`,
+  `TextEncoder`.
+- **The state the page was opened with** — `location`, `document.cookie`, `localStorage`,
+  `sessionStorage`.
+- **The network** — `fetch`.
+- **One element** — `document.documentElement`.
+
+## How it talks to code that has not loaded
+
+The section and the application are separated in time, so they cannot hand objects to each other.
+Three channels cross the gap, and all three are names agreed in advance:
+
+- **A property on `window`.** `__doubleMeh` is the name `double-meh` watches for. Your own values
+  ride the same way, under your own name.
+- **A class or a `data-*` attribute on `document.documentElement`.** CSS reads it as soon as the
+  rules arrive, and the application reads it back later instead of deriving the same state twice.
+- **The platform's own stores** — a cookie, a Web Storage entry, an `AbortController` parked on
+  `window` for the application to abort later.
+
+## What it is for
+
+Two returns, and a page can take either one alone:
+
+- **The network starts earlier.** A request fired from `<head>` runs its round trip while the
+  browser is still downloading, parsing, and executing the application. Measure that interval on
+  your own page before spending anything on closing it; it is what the technique has to work with.
+- **The first paint is already correct.** State that the stylesheet cannot know — a view chosen by
+  a query parameter, a theme stored on the device — reaches the root element before the parser
+  reaches the markup that depends on it. The page paints once, in the right configuration, instead
+  of painting a default and rearranging.
 
 ## Optional by design
 
-A page that skips code-forward entirely still works. Its requests start later, once the app's own
-modules have loaded and run, and nothing else changes: same call, same result, same code path. There
-is no degraded mode to handle and no second implementation to keep in step.
+A page that skips code-forward entirely still works. Its requests start later, once the
+application's own modules have loaded and run, and nothing else changes: same call, same result,
+same code path. There is no degraded mode to handle and no second implementation to keep in step.
 
 That makes it a performance tool, applied selectively and late. Get the algorithms right and the
 application correct first, then look at what holds the page. If one request gates the first useful
 paint, hand that one over. If three do, hand over three. Everything else loads the way it already
 does.
 
-What skipping it costs is the gap between the document arriving and the app's own modules running,
-so measure that gap before spending anything on closing it.
+## What has to cooperate
 
-## What the slot is
+**Nothing, for most of what the section does.** Marking the root element,
+clearing storage, bouncing a post-login return — the flash-of-unstyled-content family — is the
+section talking to the platform and to its own CSS. No library is in that path.
 
-A code-forward script runs in a browser with no DOM below it, no application JavaScript, and no CSS
-applied yet. Everything else the platform offers is already there.
+**The I/O library, and in practice only the I/O library.** The request half is the exception. An
+I/O layer owns the application's requests, which makes it the one component able to recognize a
+request the section already issued and resolve a later call from it. Frameworks, component
+libraries, and state managers never see the hand-over and have nothing to contribute to it.
+`double-meh` is an I/O library and supports the technique directly: the `__doubleMeh` protocol
+below is its whole side of the contract. Against an I/O layer that knows nothing about
+code-forward, the paint half still works and the early `fetch` still runs, but nothing adopts the
+answer. The application issues its own request, and only the browser's HTTP cache can spare it the
+second round trip.
 
-- **Read anything the document exposes.** `location`, `document.cookie`, `localStorage` and
-  `sessionStorage` — the state the page was resumed with.
-- **Use the primordials freely.** `Date`, `RegExp`, `URL`, `URLSearchParams`, `JSON`, `fetch`. None
-  of it came from a library, so none of it has to be waited for.
-- **Talk to CSS through `document.documentElement`.** It is the one element that exists this early. A
-  class or a `data-*` attribute on it, with the matching rules inlined in the `<head>`, is how the
-  slot reaches the page's appearance.
-- **Talk to later JavaScript through a `window` property.** The early code and the app cannot share
-  objects, so the hand-off is a name agreed in advance. `__doubleMeh` is exactly that, and your own
-  values can ride the same way.
-- **Talk to the network with `fetch`.** It is the only transport here.
+**The server.** The section carries no dependencies and should carry as little logic as possible,
+which makes cheap answers valuable out of proportion to their size. A value precomputed into the
+document, a cookie the section only reads, or one endpoint that returns everything the page needs
+in a single response all move work out of the slot and into the place that can afford it. For more
+information, see [Push the work to the server](#push-the-work-to-the-server).
 
-Two constraints follow from the position rather than from taste. The script can have **no
-dependencies**, because nothing has loaded yet. And it has to be a **classic `<script>`** — a module
-is deferred, which puts it after the very parse it exists to get ahead of.
+## The `__doubleMeh` protocol
 
-## Pre-load: the command queue
+`double-meh` reads and writes exactly one global, `window.__doubleMeh`. It has two shapes, and
+which one a snippet meets depends on whether the library has loaded yet.
 
-Before the library loads, `__doubleMeh` is a plain command queue. An inline `<head>` script pushes to
-three arrays:
+### Before the library loads: three queues
+
+The section creates the global if it is absent and pushes onto three arrays. This block goes inside
+the code-forward `<script>`:
 
 ```html
 <script>
   const dm = (window.__doubleMeh ||= {});
 
-  // 1. Fire the request NOW and hand the promise over to be adopted:
+  // 1. fire the request now and hand the promise over to be adopted
   (dm.arrived ||= []).push(['/api/me', fetch('/api/me')]);
 
-  // 2. Register interest in an in-flight key (dedupe a request made elsewhere):
+  // 2. register interest in a key, so a later call waits instead of issuing its own request
   (dm.inFlight ||= []).push('/api/config');
 
-  // 3. Queue setup to run once io is live (a promise here is awaited before anything is adopted):
+  // 3. queue setup to run once io exists; a promise here is awaited before anything is adopted
   (dm.setup ||= []).push(io => io.inspect.request(injectAuth));
 </script>
 ```
 
-## Post-load: the drain
+The library keeps whatever object it finds under that name, so a reference captured here stays
+valid after the library loads.
 
-When `double-meh` loads it drains the queue — `setup` callbacks run with `io`, `inFlight` keys are
-registered on [track](services-track), and each `arrived` `[target, response]` pair is adopted (into
-`track` for in-flight sharing and into [cache](services-cache) for durability — the cache is on by
-default, so a bare `io.get` reads the seeded entry with no options). Your normal call then resolves
-from the early fetch instead of hitting the network again:
+### After the drain: three functions
 
-```js
-import io from 'double-meh';
+Loading `double-meh` drains the queues in one pass: `setup` callbacks run first and receive `io`,
+then each `inFlight` key is registered on [track](services-track), then each `arrived`
+`[target, response]` pair is adopted — into `track` for in-flight sharing and into
+[cache](services-cache) for durability. A setup callback that returns a promise is awaited before
+anything is adopted, so a cache backend imported there is in place when the hand-over lands. The
+drain ends by firing the `ready` event.
 
-const me = await io.get('/api/me'); // resolves from the <head> fetch — no second request
+The global then stays a small protocol marker. It is **not** upgraded into the `io` object, by
+design: a copied handle would diverge from the live instance as soon as `io` is reconfigured.
+Three functions replace the three queues:
+
+| Job                        | Before the drain           | After the drain    |
+| -------------------------- | -------------------------- | ------------------ |
+| Run a callback with `io`   | `dm.setup.push(fn)`        | `dm.use(fn)`       |
+| Register interest in a key | `dm.inFlight.push(target)` | `dm.fly(target)`   |
+| Hand a response over       | `dm.arrived.push([t, r])`  | `dm.arrived(t, r)` |
+
+The names do not line up, and the failure modes differ:
+
+- `dm.setup` and `dm.inFlight` are **deleted** at the drain. Pushing to them afterwards creates a
+  fresh array that no code reads. The work is dropped, with no error to show for it.
+- `dm.arrived` keeps its name and changes from an array to a function. Pushing to it afterwards
+  raises `TypeError: dm.arrived.push is not a function`.
+
+### A section that runs after an await
+
+Code that runs synchronously at the top of `<head>` is always ahead of the drain, so the queue form
+is safe there. Code that resumes after an `await` can meet either shape. A response, a dynamic
+`import()`, an IndexedDB open, or a bare `setTimeout` all give the browser an opening to finish
+loading the application, and how long that takes is out of your hands: a warm HTTP cache, a faster
+engine, or a future browser's module cache can each close the gap.
+
+A snippet that suspends must therefore ask which protocol is live. Testing the type of the
+function is the whole check, and each branch is one line:
+
+```html
+<script>
+  {
+    const dm = (window.__doubleMeh ||= {});
+
+    const handOver = (target, response) =>
+      typeof dm.arrived === 'function'
+        ? dm.arrived(target, response)
+        : (dm.arrived ||= []).push([target, response]);
+
+    handOver('/api/me', fetch('/api/me')); // synchronous: always the queue
+
+    fetch('/api/session')
+      .then(response => response.json())
+      .then(({tenant}) => {
+        const url = '/api/dashboard?tenant=' + encodeURIComponent(tenant);
+        handOver(url, fetch(url)); // a round trip later: possibly the function
+      });
+  }
+</script>
 ```
 
-## A richer hand-over: another verb, query parameters, headers
+A body reads once. To hand over a response the snippet also reads itself, pass `response.clone()`
+and keep the original. The braces keep the declarations out of the shared global scope; for more
+information, see [Code-forward snippets](Cookbook%3A-code-forward-snippets).
 
-The section is a plain inline `<script>`, so it has the whole platform — any method, `URLSearchParams`,
-any headers it likes. Only the _identity_ has to line up: a target is keyed by **method + the built URL
-(query included) + a non-default `Accept`**, and nothing else. A `PUT` dashboard read with query
-parameters, a pinned format, and a custom header:
+The same guard shape covers the other two channels, with the name change built in:
+
+```js
+const use = fn => (typeof dm.use === 'function' ? dm.use(fn) : (dm.setup ||= []).push(fn));
+const fly = target =>
+  typeof dm.fly === 'function' ? dm.fly(target) : (dm.inFlight ||= []).push(target);
+```
+
+## Installation
+
+The drain is installed by importing the library. `double-meh` calls `installCodeForward(io)` while
+its entry module evaluates, so the first `import io from 'double-meh'` anywhere in the page's module
+graph installs it, once, for the default instance:
+
+```js
+import io from 'double-meh'; // the drain runs here
+```
+
+There is no placement decision to make. The import belongs wherever the application already imports
+the library, and importing it twice changes nothing.
+
+Three details are worth knowing:
+
+- **Instances made with `io.create()` or `createIO()` do not get the drain.** Only the default
+  instance does. To install it on another one, import the installer and call it:
+  `import {installCodeForward} from 'double-meh'`.
+- **Outside a browser the global is left alone.** With no `window` and no pre-existing
+  `__doubleMeh`, the installer returns without creating anything, so importing the library under
+  Node.js, Bun, or Deno has no effect.
+- **Without the import, nothing throws.** The queues sit on `window.__doubleMeh` unread. The
+  requests the section fired still went out, and the paint half is unaffected — only the adoption
+  is missing, so the application's own calls go to the network again.
+
+## What a hand-over is keyed by
+
+The section is a plain inline `<script>`, so it has the whole platform: any method,
+`URLSearchParams`, any headers it likes. Only the _identity_ has to line up. A target is keyed by
+**method + the built URL, query included + a non-default `Accept`**, and nothing else.
+
+A `PUT` dashboard read with query parameters, a pinned format, and a custom header, inside the
+code-forward `<script>`:
 
 ```html
 <script>
@@ -109,8 +296,8 @@ parameters, a pinned format, and a custom header:
 </script>
 ```
 
-The app's own call is adopted whether it repeats the built URL or describes the request structurally —
-both produce the same key:
+The application's own call, in its own module, is adopted whether it repeats the built URL or
+describes the request structurally. Both produce the same key:
 
 ```js
 const board = await io.put(
@@ -121,21 +308,21 @@ const board = await io.put(
 
 What does and does not affect identity:
 
-- **Method** does. Hand over the same verb the early `fetch()` used.
+- **Method** does. Hand over the same verb the early `fetch` used.
 - **Query parameters** do, but their **order does not** — the key sorts the query, so the structural
   `query` bag and a hand-built string agree.
-- **Ordinary headers do not.** `X-Tenant`, `Authorization`, anything else — free. They need not appear
-  on the target at all.
-- **The body does not.** Identity is the request's address, not its payload, so the hand-over only has
-  to agree on the verb and the URL. Sending a body the app would not have sent is your bug to avoid,
-  not something the key will catch.
-- **`Accept` does, but only when it is not the default.** Pinning the format explicitly is good practice
-  — a server that can answer XML will, given the chance — and `Accept: application/json` is free here:
-  it **folds to the base key**, so sending it and omitting it are one identity. That is why the example
-  above sets the header and the target says nothing about it.
+- **Ordinary headers do not.** `X-Tenant`, `Authorization`, anything else is free, and they need not
+  appear on the target at all.
+- **The body does not.** Identity is the request's address, not its payload, so the hand-over only
+  has to agree on the verb and the URL. Sending a body the application would not have sent is your
+  bug to avoid; the key will not catch it.
+- **`Accept` does, but only when it is not the default.** Pinning the format explicitly is good
+  practice, because a server that can answer XML will, given the chance. `Accept: application/json`
+  is free here: it **folds to the base key**, so sending it and omitting it are one identity. That
+  is why the preceding example sets the header and the target says nothing about it.
 
-  A _different_ media type is a different identity, and then the target has to say so, or the app's
-  call computes another key and quietly re-requests:
+  A different media type is a different identity, and then the target has to say so, or the
+  application's call computes another key and goes to the network again:
 
   ```js
   (dm.arrived ||= []).push([
@@ -148,45 +335,37 @@ What does and does not affect identity:
   ]);
   ```
 
-  On the target, `accept: '…'` as an option and an `Accept` header are equivalent — both reach the key.
+  On the target, `accept: '…'` as an option and an `Accept` header are equivalent. Both reach the
+  key.
 
-A mismatch is never an error — the promise simply is not found and the request runs again, so the page
-still works and the only symptom is the second call you were trying to avoid.
-
-After draining, `__doubleMeh` **stays a small protocol marker**: exactly three functions remain
-live — `dm.use(fn)`, `dm.fly(target)`, and `dm.arrived(target, response)` — so late deliveries still
-land. It is deliberately **not** upgraded into the `io` object (a copied handle would diverge from
-the live instance the moment `io` is reconfigured); an inline script that wants the API asks for it:
-
-```js
-__doubleMeh.use(io => io.inspect.request(injectAuth));
-```
+A mismatch is never an error. The promise is not found, the request runs again, and the page still
+works; the only symptom is the second call you were trying to avoid.
 
 ## Push the work to the server
 
-The slot can cascade: fetch one endpoint, read the answer, fetch the next. That costs a full round
-trip per hop before the application has started, and it puts branching logic in the one place that
-can carry no dependencies. Move the work to the server instead.
+The section can cascade: fetch one endpoint, read the answer, fetch the next. That costs a full
+round trip per hop before the application has started, and it puts branching logic in the one place
+that can carry no dependencies. Move the work to the server instead.
 
 Three forms, cheapest first.
 
 **Precompute and deliver with the document.** Anything the server already knows can arrive as a
-cookie, a query parameter, or a hash. The slot reads it with no round trip at all, which beats any
-request it could have started.
+cookie, a query parameter, or a hash. The section reads it with no round trip at all, which beats
+any request it could have started.
 
-**Answer with a bundle from any endpoint.** The unbundler keys on the response MIME type, not on the
-endpoint, so an ordinary route can return a bundle. That turns a cascade into a server-side loop: a
-purpose-built endpoint fetches A, derives B from it, collects whatever else the page needs, and
-returns all of them as one bundle. The head script sends one request and knows nothing about the
-ordering. Each part lands under its own URL, so the app's later `io.get` calls find them
+**Answer with a bundle from any endpoint.** The unbundler keys on the response media type, not on
+the endpoint, so an ordinary route can return a bundle. That turns a cascade into a server-side
+loop: a purpose-built endpoint fetches A, derives B from it, collects whatever else the page needs,
+and returns all of them as one bundle. The section sends one request and knows nothing about the
+ordering. Each part lands under its own URL, so the application's later `io.get` calls find them
 individually. This is a custom bundler with a custom bundling mechanism, and it needs no generic
-bundler behind it: a part needs a `url` to be adoptable, and an `id` only when some caller is already
-waiting on it, so a cascade endpoint can leave ids out entirely.
+bundler behind it: a part needs a `url` to be adoptable, and an `id` only when some caller is
+already waiting on it, so a cascade endpoint can leave ids out entirely.
 
 **Use a generic bundler when the sources are independent.** With no ordering to exploit, hand over a
-plain list and let the bundler fan out. Unbundling is a response inspector installed by default, so a
-bundle handed over in the `<head>` is split into its parts, and every part nobody is waiting for yet
-is seeded for a future request.
+plain list and let the bundler fan out. Unbundling is a response inspector installed by default, so
+a bundle handed over from the section is split into its parts, and every part nobody is waiting for
+yet is seeded for a future request. Inside the code-forward `<script>`:
 
 ```html
 <script>
@@ -216,20 +395,21 @@ is seeded for a future request.
 ```
 
 The server answers `application/vnd.double-meh.bundle+json` with `{v: 1, parts: [...]}`, each part
-carrying `url`, `status`, `headers` and `body` (`encoding: "base64"` for binary). [double-meh-bundler](https://github.com/uhop/double-meh-bundler)
-implements that side. The app's ordinary calls then resolve from the seeded parts:
+carrying `url`, `status`, `headers` and `body` (`encoding: "base64"` for binary).
+[double-meh-bundler](https://github.com/uhop/double-meh-bundler) implements that side. The
+application's ordinary calls then resolve from the seeded parts:
 
 ```js
 const me = await io.get('/api/me'); // served from the bundled part
 ```
 
-One request leaves the page, three answers are waiting when the app comes up, and the head script
-stays a list of URLs.
+One request leaves the page, three answers are waiting when the application comes up, and the
+section stays a list of URLs.
 
 **Warm the shared cache when a service worker is present.** With
 [double-meh-sw](https://github.com/uhop/double-meh-sw) installed, `io.bundle.writeThrough = true`
 also writes each part into the `io-shared` Cache API bucket, which is that worker's shared cache
-tier. The drain runs `setup` before `arrived`, so setting it from the `<head>` applies to the bundle
+tier. The drain runs `setup` before `arrived`, so setting it from the section applies to the bundle
 handed over in the same script:
 
 ```html
@@ -237,42 +417,44 @@ handed over in the same script:
   const dm = (window.__doubleMeh ||= {});
 
   (dm.setup ||= []).push(io => (io.bundle.writeThrough = true));
-  // ...then the `arrived` push from above
+  // ...then the `arrived` push from the preceding example
 </script>
 ```
 
-The prefetch then outlives the navigation that started it and is visible to every other tab, which a
-page-local cache cannot do. See [sw](sw).
+The prefetch then outlives the navigation that started it and is visible to every other tab, which
+a page-local cache cannot do. For more information, see [sw](sw).
 
-**Ask for the buffered `+json` form**, as above. The streamed `+jsonl` framing is read by the bundle send itself, never by the response inspector a hand-over passes through, so a streamed bundle pushed this way is not adopted.
+**Ask for the buffered `+json` form**, as in the preceding example. The streamed `+jsonl` framing is
+read by the bundle send itself, never by the response inspector a hand-over passes through, so a
+streamed bundle pushed this way is not adopted.
 
-**A part's `url` has to match the key the app will compute.** The identity rules above apply to parts
-too, with the same quiet symptom: a part nobody matches is never found, and the app requests it
-again. See [bundle](bundle) for the full protocol.
+**A part's `url` has to match the key the application will compute.** The identity rules apply to
+parts too, with the same quiet symptom: a part nobody matches is never found, and the application
+requests it again. For more information, see [bundle](bundle).
 
-## Where it pays off
+## Where the gain is largest
 
-The code-forward hand-over and a bundle behind it are worth the most on dashboard-type pages: many
-independent panels, each with its own endpoint, all of them needed before the page is useful. The
-gain scales with the number of cold-start requests, and it arrives without touching the endpoints
-themselves. Assembling a dashboard from endpoints that already exist and putting one bundled
-prefetch in the `<head>` buys much of what a careful server-side redesign would, at a fraction of
-the work, and it leaves that redesign available later if the page earns it.
+The hand-over and a bundle behind it are worth the most on dashboard-type pages: many independent
+panels, each with its own endpoint, all of them needed before the page is useful. The gain scales
+with the number of cold-start requests, and it arrives without touching the endpoints themselves.
+Assembling a dashboard from endpoints that already exist and putting one bundled prefetch in the
+section buys much of what a careful server-side redesign would, at a fraction of the work, and it
+leaves that redesign available later if the page earns it.
 
 ## Beyond I/O: state before first paint
 
-Starting requests is one job the slot does, not the whole of it. An inline `<head>` script is the
-first code the page runs, which makes it the home for state housekeeping in general: clearing
-browser storage so a refresh genuinely resets the client, bouncing a post-login return to its saved
-destination, and marking the document with UI state read from the location.
-
-That last one removes a class of visual flicker, and it needs neither `double-meh` nor any I/O.
+Starting requests is one job the section does. The other needs no library and no network at all.
+Being the first code the page runs makes it the home for state housekeeping in general: clearing
+browser storage so that a refresh resets the client completely, bouncing a post-login return to its
+saved destination, and marking the document with UI state read from the location.
 
 Take a page whose panels are chosen by a query parameter or a hash. The HTML paints in whatever
-default the stylesheet describes. The app loads, its module parses `document.location`, and the view
-switches. The user watches the page rearrange itself. Nothing arrived late here except the state.
+default the stylesheet describes. The application loads, its module parses `document.location`, and
+the view switches. The user watches the page rearrange itself. Nothing arrived late here except the
+state.
 
-Marking the root element before the HTML is interpreted removes the intermediate paint:
+Marking the root element before the HTML is interpreted removes the intermediate paint. Both parts
+go in the `<head>`, in this order:
 
 ```html
 <head>
@@ -293,11 +475,11 @@ Marking the root element before the HTML is interpreted removes the intermediate
 ```
 
 A class and a `data-*` attribute differ only in the selector that reads them. Keep the rules inline
-in the `<head>` unless the stylesheet carrying them is already loaded or preloaded: a mark that lands
-before its rules do still paints the default first.
+in the `<head>` unless the stylesheet carrying them is already loaded or preloaded: a mark that
+lands before its rules do still paints the default first.
 
-The app's own module reads the mark back instead of deriving the state a second time, so the
-precedence rule — URL, then stored preference, then viewport — stays in one place.
+The application's own module reads the mark back instead of deriving the state a second time, so
+the precedence rule — URL, then stored preference, then viewport — stays in one place.
 
 The same shape covers a theme read from storage, which is where most pages meet this problem first:
 
@@ -308,19 +490,30 @@ The same shape covers a theme read from storage, which is where most pages meet 
 </script>
 ```
 
-Two placement rules apply to everything in the slot, the request hand-over included:
-
-- **Put the script before the first stylesheet link.** An inline classic script that follows a
-  `<link rel="stylesheet">` waits for that stylesheet, which gives back the time the script exists
-  to save.
-- **Order the residents deliberately.** A post-login bounce goes ahead of a storage clear, so the
-  saved destination is read before the clear could erase it.
+**Order the residents with care.** Everything in the section shares one slot, and some of it
+conflicts: a post-login bounce goes ahead of a storage clear, so the saved destination is read
+before the clear can erase it.
 
 ## The `ready` event
 
-Installation fires a one-time [event](events): `io.on('ready', () => …)`.
+The drain ends by firing a one-time [event](events), `ready`. It fires once per installation and is
+not replayed, and a synchronous drain has already fired it by the time the import statement
+returns:
+
+```js
+import io from 'double-meh';
+io.on('ready', () => {}); // too late — the drain already ran
+```
+
+Register the listener from a `setup` callback instead, which the drain runs before it adopts
+anything:
+
+```js
+((window.__doubleMeh ||= {}).setup ||= []).push(io => io.on('ready', () => {}));
+```
 
 ## See also
 
-- [Code-forward snippets](Cookbook%3A-code-forward-snippets) — ready-to-paste pieces for the slot
-- [track](services-track) · [cache](services-cache) · [bundle](bundle) · [sw](sw) · [events](events) · [Core API](Core-API)
+- [Code-forward snippets](Cookbook%3A-code-forward-snippets) — ready-to-paste pieces for the section
+- [track](services-track) · [cache](services-cache) · [bundle](bundle) · [sw](sw) ·
+  [events](events) · [Core API](Core-API)
