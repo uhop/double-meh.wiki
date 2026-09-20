@@ -51,15 +51,19 @@ A bundle request is a read of many resources, so `QUERY` (RFC 10008) describes i
 `PUT` does, and a `QUERY` envelope would be cacheable in principle — which is the whole appeal.
 The default stays `PUT` because the envelope is the one part of bundling an intermediary sees, and
 shared caches key on method and URI without partitioning on a body. Until an edge understands
-`QUERY`, a `QUERY` envelope buys nothing and risks a proxy that allowlists methods rejecting it
-outright.
+`QUERY`, a `QUERY` envelope gains nothing, and a proxy that allowlists methods may reject it.
 
 So it is an option rather than a constant. A deployment whose edge handles `QUERY` flips one
 setting:
 
 ```js
-io.bundle.method = 'QUERY';
+io.bundle.method = 'QUERY'; // the default bundler
+io.bundle.register({url: '/api-bundle', match: '/api/', method: 'QUERY'}); // or just this one
 ```
+
+It is per bundler as well as global, because what an endpoint and the hops in front of it accept
+is a property of that deployment. A registered bundler falls back to `io.bundle.method` when it
+says nothing.
 
 Note what this does **not** change: parts are fields in a JSON document, never requests on the
 wire, so no intermediary ever sees a part's verb. Bundling is therefore a way to get
