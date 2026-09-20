@@ -1,13 +1,14 @@
 # Storage backends
 
-[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Four backends ship under `double-meh/storage/`:
+[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Five backends ship under `double-meh/storage/`:
 
-| Backend    | Import                            | Platform         | Persistence                                           |
-| ---------- | --------------------------------- | ---------------- | ----------------------------------------------------- |
-| memory     | `double-meh/storage/memory.js`    | everywhere       | none — per instance (the default)                     |
-| filesystem | `double-meh/storage/fs.js`        | Node, Bun, Deno  | survives runs; shared across processes                |
-| SQLite     | `double-meh/storage/sqlite.js`    | Node ≥ 22.5, Bun | survives runs; many small entries, concurrent writers |
-| Cache API  | `double-meh/storage/cache-api.js` | browsers, Deno   | survives reloads                                      |
+| Backend    | Import                             | Platform         | Persistence                                           |
+| ---------- | ---------------------------------- | ---------------- | ----------------------------------------------------- |
+| memory     | `double-meh/storage/memory.js`     | everywhere       | none — per instance (the default)                     |
+| filesystem | `double-meh/storage/fs.js`         | Node, Bun, Deno  | survives runs; shared across processes                |
+| SQLite     | `double-meh/storage/sqlite.js`     | Node ≥ 22.5, Bun | survives runs; many small entries, concurrent writers |
+| Cache API  | `double-meh/storage/cache-api.js`  | browsers, Deno   | survives reloads                                      |
+| IndexedDB  | `double-meh/storage/indexed-db.js` | browsers         | survives reloads                                      |
 
 Swap one in by assigning `io.cache.storage`:
 
@@ -67,6 +68,28 @@ io.cache.storage = cacheApiStorage({name: 'my-app'});
 Deno also ships the Cache API, but without `cache.keys()` — `keys`, `sweep`, and prefix eviction need a browser there; exact `get`/`set`/`remove` work everywhere.
 
 Freshness on reload is a recipe, not built-in behavior: to let a full reload clear the app cache, call `caches.delete('my-app')` (optionally gated on a real reload via the Navigation Timing API), or scope it with prefix eviction.
+
+## IndexedDB
+
+The other browser backend, and the only one that stores an entry with no encoding at all. Structured
+clone carries the whole record as it stands: the `ArrayBuffer` body byte for byte, `expiresAt` as
+`Infinity` with no sentinel, the headers array, and a `vary` that distinguishes `null` from absent.
+The Cache API backend has to smuggle that metadata through synthetic `x-io-*` headers on a stored
+`Response`; here there is nothing to smuggle.
+
+```js
+import {indexedDbStorage} from 'double-meh/storage/indexed-db.js';
+
+io.cache.storage = indexedDbStorage({name: 'my-app'});
+```
+
+The database is the namespace, so `clear()` is scoped to it and two names never see each other.
+`keys()` is a single `getAllKeys()` rather than a walk over stored records. Options: `name` (the
+database name, default `'double-meh'`).
+
+Quota is the origin's storage pool, shared with the Cache API, rather than Web Storage's few
+megabytes. Support is old everywhere that matters — Chrome 23, Firefox 10, Safari 8 — and it works
+in workers and service workers.
 
 ## Writing your own
 
