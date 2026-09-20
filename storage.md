@@ -163,6 +163,52 @@ and the read side plus the worker-only `createSyncAccessHandle()` go back to Saf
 infer support from a version string: WebKitGTK reports `Version/60.5`, which maps to no Safari
 release.
 
+## Picking one at runtime
+
+Support is not something to infer from a version string. `autoStorage` takes candidate factories in
+your order of preference, tries each one with a real write-read-list-delete, and keeps the first that
+survives.
+
+```js
+import io from 'double-meh';
+import {autoStorage} from 'double-meh/storage/auto.js';
+import {indexedDbStorage} from 'double-meh/storage/indexed-db.js';
+import {cacheApiStorage} from 'double-meh/storage/cache-api.js';
+import {webStorage} from 'double-meh/storage/web-storage.js';
+import {memoryStorage} from 'double-meh/storage/memory.js';
+
+io.cache.storage = autoStorage(
+  [
+    () => indexedDbStorage({name: 'my-app'}),
+    () => cacheApiStorage({name: 'my-app'}),
+    () => webStorage({name: 'my-app'}),
+    memoryStorage
+  ],
+  {onPick: (storage, index) => console.info('cache backend', index)}
+);
+```
+
+That order is a recommendation, not a rule — it is your array, so reorder it. IndexedDB leads because
+it stores an entry with no encoding and lists keys in one call; the Cache API is the most widely
+available second; Web Storage is a small last resort before memory. Add
+`() => opfsStorage({name: 'my-app'})` where large bodies matter, but do not lead with it: measured
+2026-09-19, WebKitGTK has no `navigator.storage` at all, so the rung is simply skipped there.
+
+The module imports no backend of its own, so you ship only the ones you list.
+
+**Why a trial write rather than a feature check.** Presence is not availability. Safari's private
+mode has thrown on a `localStorage` that is plainly there; Deno ships a Cache API with no `keys()`,
+which `sweep()` and `remove()` both need; a factory can throw outright when a global is missing. The
+probe writes an entry under a key beginning with a tab — which no real cache key can, since those are
+always `<METHOD> <url>` — then reads it, lists, and deletes it, and any failure moves to the next
+rung.
+
+Selection is lazy and runs once, on the first cache operation, so a page that never hits the cache
+never pays for it. `chosen()` resolves to the winner and `onPick` reports it, because a cache that
+quietly settles for memory is indistinguishable from one that is working. **If nothing works it
+throws** rather than degrading silently, so end the list with `memoryStorage` when you want a
+guaranteed rung.
+
 ## Writing your own
 
 Any object with the five methods works; each may return a value or a promise:

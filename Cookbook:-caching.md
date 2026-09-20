@@ -108,6 +108,25 @@ Assign it before the first request you want cached; entries already written stay
 Full per-backend detail, including the quota and encoding trade-offs, is on
 [Storage backends](storage).
 
+To let the page decide, hand `autoStorage` a list in your order of preference and it keeps the
+first that survives a real write:
+
+```js
+import {autoStorage} from 'double-meh/storage/auto.js';
+import {indexedDbStorage} from 'double-meh/storage/indexed-db.js';
+import {cacheApiStorage} from 'double-meh/storage/cache-api.js';
+import {memoryStorage} from 'double-meh/storage/memory.js';
+
+io.cache.storage = autoStorage([
+  () => indexedDbStorage({name: 'my-app'}),
+  () => cacheApiStorage({name: 'my-app'}),
+  memoryStorage
+]);
+```
+
+See [Storage backends § Picking one at runtime](storage) for why the probe writes rather than
+feature-detects.
+
 ## Install one from a code-forward script
 
 A [code-forward](Concepts%3A-code-forward) script runs before anything has loaded, so it cannot
