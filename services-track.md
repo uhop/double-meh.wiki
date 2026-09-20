@@ -80,6 +80,10 @@ if (pending) await pending.promise;
 
 `io.adopt(target, source)` fulfills a key from an externally issued response (a `Promise<Response>` or `Response`) instead of the network — it marks the key flying so a later real request does not also fire, resolves all waiters, and (when the cache is active and the request is cacheable) saves the GET. This is the basis of the **code-forward** handoff: a page can pre-register in-flight keys via `fly` and later feed their responses via `adopt`, so client hydration reuses server-issued data.
 
+**A target can be a `Request`, a `URL`, a string, or an options object.** A `Request` contributes only its method, URL and `Accept` header, so `io.adopt(request, fetch(request))` cannot disagree with itself about the verb; the rest of a `Request` (`cache`, `mode`, `credentials`) is fetch's business and never reaches the key.
+
+**A non-GET hand-over is held for a late caller.** A GET's durable copy is the cache, so its entry clears when the response settles and the cache has to be active for the value to outlive the gap. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded after `io.track.retainMs` (60000 by default, `0` to disable). Holding writes nothing to storage and does not survive a navigation.
+
 **Reserved keys are honored whatever the verb.** The GET-only rule in `optIn` governs _inferred_ sharing, where collapsing two `POST` calls the library happened to see together would be wrong. A key reserved by `fly` or adopted by `adopt` is an explicit claim about one request, so a later `io.post` / `io.put` / `io.query` on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent `POST` calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a `POST` one is only delivered.
 
 ```js

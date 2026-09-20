@@ -344,6 +344,17 @@ A hand-over works with any verb. The section can `POST` a search, `PUT` a bundle
 a `QUERY`, and the application's matching call resolves from it. That is what makes the request
 half worth a script at all: a link relation can only ever start a GET.
 
+**In practice those are nearly always reads.** A non-GET in the section is usually a read that
+will not fit a GET: a bundle request carrying a list of URLs, a search whose criteria are too
+large for a query string, a `QUERY` against a server that speaks it. The verb is a transport
+detail and the operation is a fetch.
+
+The mechanism takes no view on this. It keys on the verb, holds what you handed it, and delivers
+it to the matching call, which keeps it usable for whatever a server actually requires. A
+state-changing call is therefore possible, and worth being deliberate about: the section runs
+before the application has decided anything, so firing one performs it on every page load,
+whether or not the application ever asks.
+
 What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because
 collapsing two `POST` calls the library happened to see together would be wrong. Reserving
 a key with `inFlight`, or adopting one with `arrived`, is a claim about one exact request, so the
@@ -370,6 +381,18 @@ const body = JSON.stringify({q: 'invoices'});
 ```
 
 The first form raises nothing; the key simply does not match.
+
+**Or hand over the `Request` itself**, and the two cannot disagree:
+
+```js
+const request = new Request('/api/search', {method: 'POST', body});
+
+(dm.arrived ||= []).push([request, fetch(request)]);
+```
+
+A `Request` target contributes its method, its URL, and its `Accept` header. Nothing else about it
+reaches the key: its own `cache`, `mode`, and `credentials` are instructions to `fetch`, not to
+`double-meh`.
 
 A `PUT` dashboard read with query parameters, a pinned format, and a custom header, inside the
 code-forward `<script>`:
@@ -452,30 +475,32 @@ works; the only symptom is the second call you were trying to avoid.
 
 ## How long a hand-over lasts
 
-A hand-over is an entry in the in-flight table, and the entry lives from its creation until its
-promise settles. That is a short life. What happens after it is what separates the
-verbs, and it decides how each one can be used.
+A hand-over is an entry in the in-flight table. What keeps its value available after the response
+settles differs by verb, and that difference is what decides how each one is used.
 
-A **GET** is written to the cache on the way through, so the entry's life does not bound it. The
-response outlives the entry, and the application's call is served whenever it runs.
+A **GET** is written to the cache on the way through. The cache is its durable copy, so the entry
+clears at settlement and the application's call is served from storage whenever it runs. That
+makes the cache a condition rather than a bonus: with `io.cache` detached, or on a call the cache
+declines, a GET whose response arrives before the application asks for it is dropped. The cache is
+on by default, so this costs a page nothing unless it turned it off.
 
-A **non-GET is never cached**, by HTTP and by `io.cache.optIn`, so the entry is the whole of it. A
-`POST` or `PUT` hand-over reaches only a call that arrives before its response settles. Measured:
-a `POST` adopted and then requested 50 ms later goes to the network, where the same shape as a GET
-is served from the cache with no request.
+A **non-GET is never cached**, by HTTP and by `io.cache.optIn`, so the entry is **held** instead.
+When the response lands with nobody waiting for it, `double-meh` keeps it until a caller comes for
+it. That is what lets a `POST` fired from the section survive the application's entire startup,
+which is the case the section exists for.
 
-**`inFlight` moves the start of the window, not its end.** Reserving a key suspends the
-application's call from the moment of reservation, so a delivery that lands after that call is
-picked up. A delivery that lands before it still closes the window: reserve, deliver at once, ask
-50 ms later, and the request goes out.
+Three rules bound the hold:
 
-Two shapes follow, and the second is why the dashboard pattern is written the way it is:
+- **One taker.** The first matching call takes the value and the entry is released. A second call
+  on the same key goes to the network.
+- **Only when nobody was waiting.** If a caller was already waiting when the response arrived, it
+  is delivered and nothing is held.
+- **`io.track.retainMs`, 60 seconds by default.** An older hold is discarded at the next lookup,
+  so a prefetch cannot answer a call made minutes later. Set it to `0` to turn holding off.
 
-- **A direct non-GET hand-over suits a call the application makes promptly.** It is a race between
-  your request and the application's startup, and code-forward exists because startup is slow.
-- **A bundle sends one non-GET and takes back GETs.** The `PUT` carries the list, and each part is
-  adopted under its own GET key, so every part is cached and survives any gap. Measured: a part
-  requested 50 ms after the bundle landed is served with no request.
+Holding is not caching, and the separation is deliberate. It writes nothing to storage,
+revalidates nothing, and ends with the page: one response kept in memory for the reader it was
+fetched for.
 
 ## Push the work to the server
 
