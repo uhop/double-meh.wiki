@@ -131,8 +131,9 @@ redirect leaves.
 
 The library has the primitive and no policy: nothing ties a flush to sign-in, sign-out, or a
 change of account, so a single-page application that switches identity without a page load has to
-call `clear()` itself. Server cache directives are a separate matter — `no-store` and `no-cache`
-are not honored, because the cache is application-governed by design.
+call `clear()` itself. A `no-store` response is handled for you, though: it is cached for the page
+in a volatile tier and never written to the configured backend, so a reload or a navigation is
+enough to lose it. See [Server cache directives](services-cache#server-cache-directives).
 
 ## Choose a backend
 

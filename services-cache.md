@@ -47,6 +47,49 @@ io.cache.defaultTtl = 60_000;
 await io.get('https://example.com/t', null, {cache: {ttl: 0}}); // always refetched
 ```
 
+## Server cache directives
+
+The cache is application-governed, and the server gets a say only where it knows something the
+application cannot.
+
+**A positive freshness statement is knowledge**, so it is used: `max-age=3600`, or an `Expires` in
+the future. A nightly total really does expire at midnight, and the server is the only party that
+knows its own schedule. `io.cache.fromHeaders` is `true`; the precedence is
+
+> explicit `cache: {ttl}` — the server's statement — `io.cache.defaultTtl`
+
+so your decision beats the server's knowledge beats your guess. Turn it off wherever the headers
+are wrong, by deployment or by pattern:
+
+```js
+io.cache.fromHeaders = false;
+io.defaults('/legacy/', {cache: {fromHeaders: false}});
+```
+
+**A negative one is the absence of knowledge**, so it is ignored: `no-cache`, `must-revalidate`,
+`max-age=0`. Those say "I have no idea when this changes", which is a statement about the server
+rather than about the data, and your TTL is a better answer than a shrug. Most conservative
+deployments stamp exactly these on endpoints that predate your client.
+
+**`no-store` is honoured for what it can actually mean.** Confidentiality is policy and procedure,
+not a header — the response is on the screen, and can be screenshotted or printed. What is real
+is durability, so a `no-store` response is cached in a **volatile tier**: memory, whatever
+`io.cache.storage` is set to, so it speeds the page up and dies with it. Reads, `remove`, `sweep`
+and `clear` span both tiers, and `io.cache.volatile` is swappable if you want to cap it with
+`memoryStorage({maxBytes})`.
+
+**`Vary` belongs to the identity**, so it is obeyed. `Vary: *` means
+"keyed on something you cannot see", which no cache can implement, so such a response is not
+stored. Where you know that header is noise, or you handle variance yourself by clearing on a
+language switch, say so:
+
+```js
+io.defaults('/api/', {cache: {vary: false}}); // one entry per URL; Vary: * cached anyway
+```
+
+Nothing sets a TTL from `max-age` on a response that also says `no-store`: the negative form wins,
+and the entry is volatile with your default TTL.
+
 ## 304 revalidation
 
 When a stale entry carries an `ETag` or `Last-Modified`, the next read attaches `If-None-Match` / `If-Modified-Since`. A `304 Not Modified` reuses the stored body, merges the 304's headers into the stored entry (all but `content-length`), and refreshes the entry's `expiresAt` — no re-download.
