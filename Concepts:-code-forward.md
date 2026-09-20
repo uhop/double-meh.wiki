@@ -350,10 +350,13 @@ large for a query string, a `QUERY` against a server that speaks it. The verb is
 detail and the operation is a fetch.
 
 The mechanism takes no view on this. It keys on the verb, holds what you handed it, and delivers
-it to the matching call, which keeps it usable for whatever a server actually requires. A
-state-changing call is therefore possible, and worth being deliberate about: the section runs
-before the application has decided anything, so firing one performs it on every page load,
-whether or not the application ever asks.
+it to the matching call, which keeps it usable for whatever a server actually requires.
+
+The verb is a declaration, not a guarantee, and that cuts both ways: plenty of running systems
+write on a GET, a page-load beacon being the usual one. So the question to ask of anything in the
+section is not which verb it uses but what it does, because the section runs before the
+application has decided anything. A call with an effect is performed on every page load, whether
+or not the application ever asks for its result.
 
 What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because
 collapsing two `POST` calls the library happened to see together would be wrong. Reserving
@@ -478,16 +481,20 @@ works; the only symptom is the second call you were trying to avoid.
 A hand-over is an entry in the in-flight table. What keeps its value available after the response
 settles differs by verb, and that difference is what decides how each one is used.
 
+The rule is one line: **whatever the cache will not keep is held in memory instead.**
+
 A **GET** is written to the cache on the way through. The cache is its durable copy, so the entry
-clears at settlement and the application's call is served from storage whenever it runs. That
-makes the cache a condition rather than a bonus: with `io.cache` detached, or on a call the cache
-declines, a GET whose response arrives before the application asks for it is dropped. The cache is
-on by default, so this costs a page nothing unless it turned it off.
+clears at settlement and the application's call is served from storage whenever it runs. Nothing
+is held, because a second store in front of the cache would shadow the cache's own expiry.
 
 A **non-GET is never cached**, by HTTP and by `io.cache.optIn`, so the entry is **held** instead.
 When the response lands with nobody waiting for it, `double-meh` keeps it until a caller comes for
 it. That is what lets a `POST` fired from the section survive the application's entire startup,
 which is the case the section exists for.
+
+A **GET the cache will not take** — `io.cache` detached, or a call it declines — is held the same
+way. The cache is the better home when it is there, and the hold covers for it when it is not, so
+a hand-over is not lost because a page turned caching off.
 
 Three rules bound the hold:
 
@@ -501,6 +508,12 @@ Three rules bound the hold:
 Holding is not caching, and the separation is deliberate. It writes nothing to storage,
 revalidates nothing, and ends with the page: one response kept in memory for the reader it was
 fetched for.
+
+**A hold is keyed, not payload-aware.** The first matching call takes the held value whatever body
+it was going to send, and the window is `retainMs` wide rather than the length of one fetch. Reserve a key only for the call the
+application is going to make. This reaches nothing else: calls on a key nobody handed over are
+never shared, so ordinary overlapping `POST` or `PUT` requests to one URL stay independent
+requests with independent responses.
 
 ## Push the work to the server
 
