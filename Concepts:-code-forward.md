@@ -238,7 +238,8 @@ separate script already has it running, and the response will arrive by some oth
 Reserving the key tells the library not to start its own request for it, and a later `arrived`
 delivers the response to everyone waiting. The cost is the matching obligation: a key reserved
 this way and never delivered leaves the application's call waiting indefinitely, so reserve only
-what you will deliver.
+what you will deliver. For how long a reservation stays useful, see
+[How long a hand-over lasts](#how-long-a-hand-over-lasts).
 
 ### After the drain: three functions
 
@@ -351,6 +352,25 @@ ones are two requests.
 
 A target is keyed by **the method, the canonical URL with its query, and a non-default `Accept`**.
 
+**The target declares the verb; the `fetch` call performs it.** They are two separate statements
+and nothing checks that they agree. A string target is shorthand for `{url: target}`, which means
+`GET`, so anything else has to be spelled out:
+
+```js
+const body = JSON.stringify({q: 'invoices'});
+
+// wrong: keyed as GET /api/search, so the application's io.post computes a different key
+(dm.arrived ||= []).push(['/api/search', fetch('/api/search', {method: 'POST', body})]);
+
+// right: the target says POST as well
+(dm.arrived ||= []).push([
+  {method: 'POST', url: '/api/search'},
+  fetch('/api/search', {method: 'POST', body})
+]);
+```
+
+The first form raises nothing; the key simply does not match.
+
 A `PUT` dashboard read with query parameters, a pinned format, and a custom header, inside the
 code-forward `<script>`:
 
@@ -424,12 +444,38 @@ What does and does not affect identity:
   key.
 
 **A hand-over is consumed once.** The entry is removed as it resolves, so a second call on the
-same key goes to the network. Caching is what makes a value outlive the first read, and caching
-follows the HTTP rules: a GET hand-over is saved when the cache is active, a `POST` or `PUT` one
-is delivered to its waiter and never stored.
+same key goes to the network unless the cache kept the value. For more information, see
+[How long a hand-over lasts](#how-long-a-hand-over-lasts).
 
 A mismatch is never an error. The promise is not found, the request runs again, and the page still
 works; the only symptom is the second call you were trying to avoid.
+
+## How long a hand-over lasts
+
+A hand-over is an entry in the in-flight table, and the entry lives from its creation until its
+promise settles. That is a short life. What happens after it is what separates the
+verbs, and it decides how each one can be used.
+
+A **GET** is written to the cache on the way through, so the entry's life does not bound it. The
+response outlives the entry, and the application's call is served whenever it runs.
+
+A **non-GET is never cached**, by HTTP and by `io.cache.optIn`, so the entry is the whole of it. A
+`POST` or `PUT` hand-over reaches only a call that arrives before its response settles. Measured:
+a `POST` adopted and then requested 50 ms later goes to the network, where the same shape as a GET
+is served from the cache with no request.
+
+**`inFlight` moves the start of the window, not its end.** Reserving a key suspends the
+application's call from the moment of reservation, so a delivery that lands after that call is
+picked up. A delivery that lands before it still closes the window: reserve, deliver at once, ask
+50 ms later, and the request goes out.
+
+Two shapes follow, and the second is why the dashboard pattern is written the way it is:
+
+- **A direct non-GET hand-over suits a call the application makes promptly.** It is a race between
+  your request and the application's startup, and code-forward exists because startup is slow.
+- **A bundle sends one non-GET and takes back GETs.** The `PUT` carries the list, and each part is
+  adopted under its own GET key, so every part is cached and survives any gap. Measured: a part
+  requested 50 ms after the bundle landed is served with no request.
 
 ## Push the work to the server
 
