@@ -120,7 +120,8 @@ instance: [Cookbook: multiple APIs](Cookbook%3A-multiple-apis).
 `io.makeKey(options)` / `io.buildUrl(options)` (see [keys & URLs](key)), `io.makeVerb(method)`.
 
 Error classes ride on `io` too: `io.IOError` (the base), `io.FailedIO`, `io.TimedOut`,
-`io.BadStatus`, plus the `isAbort(error)` named export — see [Response envelope](envelope).
+`io.BadStatus`, `io.CacheFull`, plus the `isAbort(error)` named export — see
+[Response envelope](envelope).
 
 ## See also
 

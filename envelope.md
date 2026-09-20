@@ -48,12 +48,14 @@ env.etag; // '"v1"' or undefined
 
 ## Errors carry the envelope
 
-Failures throw one of four classes exported as `io.IOError`, `io.FailedIO`, `io.TimedOut`, and `io.BadStatus` (also importable by name). `IOError` is the base — it extends `Error` and carries `.options`; every wrap preserves the original error on `.cause`.
+Failures throw one of five classes exported as `io.IOError`, `io.FailedIO`, `io.TimedOut`, `io.BadStatus`, and `io.CacheFull` (also importable by name). `IOError` is the base — it extends `Error` and carries `.options`; every wrap preserves the original error on `.cause`.
 
 - `IOError` — the base class; carries `.options`.
 - `FailedIO` — an `IOError`; transport/network failure. Adds `.response` (a `Response`, or `undefined` when none arrived).
 - `TimedOut` — a `FailedIO` whose message is `'Timed out'`; produced by the `timeout` option (milliseconds, implemented with `AbortSignal.timeout` composed with your `signal` via `AbortSignal.any`).
 - `BadStatus` — an `IOError` (not a `FailedIO`) thrown for a non-2xx response (unless `ignoreBadStatus`). It alone mixes in the full envelope shape — `.data`, `.status`, `.ok`, `.headers`, `.response`, and every lazy getter — so guard with `instanceof io.BadStatus` before reading them; `e.data` is the parsed body, typically `problem+json`. **`e.problem`** is the parsed error envelope regardless of how the service labels it: `data` itself when the body decoded structured, else a JSON sniff of a string body (legacy services mislabel their envelopes), `undefined` when nothing parseable arrived. No schema is imposed — RFC 9457 is the blessed convention, not a requirement; XML and other legacy types plug in via `io.registerMime`, whose decode already runs on error bodies.
+
+- `CacheFull` — an `IOError` thrown only by [`io.cache.save`](services-cache), when the store refused the entry. Carries `.key` and `.reason` (`'too-large'`, `'quota'`, or `'error'`), with the backend's own error on `.cause`. The implicit caching a request does never throws it; that path reports on the `'cache-skip'` event instead.
 
 User aborts are not errors of the library: they pass through as the platform `AbortError` — never wrapped, never retried. The named export `isAbort(error)` recognizes them (both `AbortError` and the `TimeoutError` of a raw `AbortSignal.timeout`).
 

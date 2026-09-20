@@ -104,6 +104,40 @@ import {fsStorage} from 'double-meh/storage/fs.js';
 io.cache.storage = fsStorage({name: 'my-app'}); // survives runs, shared across processes
 ```
 
+## When the store will not take it
+
+A cache that cannot store something is not the application's problem: the response is already in the
+caller's hands, so `io.get` resolves normally and the entry is dropped. What happens first is a
+recovery ladder, in order:
+
+1. Bodies larger than **`io.cache.maxEntryBytes`** (default `Infinity`) are refused outright, before
+   any write and without triggering eviction. A backend with a hard cap wants this set; otherwise an
+   oversized response runs a full eviction pass on every request that asks for it.
+2. On a quota failure, expired entries are swept and the write is retried once.
+3. Still failing, entries are evicted **nearest-to-expiry first** until enough room is freed, and the
+   write is retried once. A TTL cache knows when an entry dies, never when it was last read, so
+   expiry order stands in for recency.
+4. Otherwise the entry is dropped.
+
+Every refusal emits `'cache-skip'` on the [event channel](events), whether or not anything was
+retried, and an explicit [`io.cache.save`](#pre-populating-with-save) rejects with `io.CacheFull` —
+that write was asked for, so the caller hears about it.
+
+```js
+io.on('cache-skip', ({key, bytes, reason, quota, usage, expired, evicted}) => {
+  beacon('cache-skip', {key, bytes, reason, quota, usage, expired, evicted});
+});
+```
+
+`reason` is `'too-large'`, `'quota'`, or `'error'` (the backend failed for some other cause, which is
+also never allowed to fail the request). `quota` and `usage` come from
+`navigator.storage.estimate()` where it exists, and are absent otherwise.
+
+Quota failures are recognized across backends by shape: a `QuotaExceededError` (or Firefox's
+`NS_ERROR_DOM_QUOTA_REACHED`, or the legacy `DOMException` code `22`) from Web Storage, IndexedDB,
+the Cache API or OPFS, `ENOSPC` from the filesystem, and `SQLITE_FULL` from SQLite. A custom backend
+that throws one of those gets the ladder for free.
+
 ## Pre-populating with `save`
 
 `io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call.

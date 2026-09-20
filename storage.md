@@ -105,6 +105,11 @@ io.cache.storage = {
 };
 ```
 
+Let a full store's error out of `set` rather than swallowing it — a `QuotaExceededError`, an
+`ENOSPC`, or a `SQLITE_FULL` is recognized by the cache, which then sweeps, evicts and retries
+before giving up (see [Cache § When the store will not take it](services-cache)). A backend that
+silently drops entries gets none of that.
+
 An entry is `{status, statusText, headers, body, etag?, lastModified?, expiresAt, vary?}` — `headers` as an array of pairs, `body` an `ArrayBuffer`, `expiresAt` an absolute timestamp (`Infinity` = never expires), and `vary` an optional selecting-header snapshot (see [Cache § Representations and Vary](services-cache)) that must round-trip as stored. Keep `etag` / `lastModified` mirrored in `headers` (the built-in entries always are — both fields are derived from them).
 
 ## See also

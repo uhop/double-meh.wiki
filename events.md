@@ -46,6 +46,7 @@ Every run reports itself:
 - `'success'` — `(envelope, ctx)` when a run produces an [envelope](envelope).
 - `'failure'` — `(error, ctx)` when a run throws (including `BadStatus`).
 - `'retry'` — `({attempt, response, error}, ctx)` before each attempt of the [retry service](services-retry); one of `response` / `error` is set depending on what triggered the retry.
+- `'cache-skip'` — `({key, bytes, reason, quota, usage, expired, evicted, error})` when the [cache](services-cache) refuses an entry. Never fails the request; it is the only signal that a cache has quietly stopped storing.
 
 A cache hit still runs the pipeline, so it emits `'request'` and `'success'` like a network call. Deduplicated followers of a tracked GET share the leader's single run — one `'request'`/`'success'` pair, not one per caller.
 
