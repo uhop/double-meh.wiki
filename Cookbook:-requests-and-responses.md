@@ -85,7 +85,7 @@ await io.delete('https://search.example.com/things/_delete_by_query', null, {
 
 ## Control response decoding
 
-Decoding normally follows the response `Content-Type`; `decode` overrides it — `'json' | 'text' | 'blob' | 'arrayBuffer' | 'formData' | 'response'`, or a function `(response, options) => any`. `decode: 'response'` skips decoding and returns the `Response` with its body unread, which is the short form of reading `envelope.response` off `io.full`; it answers at `204` and `304` as well, where a decoded body would be `undefined`. `onDownloadProgress(info)` fires as body bytes arrive, with `info = {loaded, total, lengthComputable}`.
+Decoding normally follows the response `Content-Type`; `decode` overrides it — `'json' | 'text' | 'blob' | 'arrayBuffer' | 'formData' | 'response'`, or a function `(response, options) => any`. `decode: 'response'` skips decoding and returns the `Response` with its body unread, which is the short form of reading `envelope.response` off `io.full`. It always yields one, including everywhere a decoded body would be `undefined`: `204` and `205`, a response with no body at all, a `HEAD` or `OPTIONS`, and an error status you asked to inspect with `ignoreBadStatus`. That is the point of the mode &mdash; the status and the headers are what you came for. `onDownloadProgress(info)` fires as body bytes arrive, with `info = {loaded, total, lengthComputable}`.
 
 ```js
 const text = await io.get(url, null, {decode: 'text'}); // keep mislabeled JSON raw
