@@ -94,6 +94,10 @@ await io.cache.clear();
 await io.cache.sweep(); // purge entries past their expiresAt
 ```
 
+Both finish what they start: a backend that refuses one entry does not stop the pass. `sweep()` and
+`remove()` walk every key, then reject with an `AggregateError` naming each failure on `.errors`,
+so a partial result is visible rather than silent.
+
 ## Swappable storage
 
 The backend lives at `io.cache.storage` and defaults to an in-memory `Map`. Any object implementing `get / set / delete / clear / keys` (sync or async) can replace it. Persistent backends ship with the library — filesystem and SQLite for CLIs, the Cache API for browsers — see [Storage backends](storage).
@@ -120,8 +124,12 @@ recovery ladder, in order:
 4. Otherwise the entry is dropped.
 
 Every refusal emits `'cache-skip'` on the [event channel](events), whether or not anything was
-retried, and an explicit [`io.cache.save`](#pre-populating-with-save) rejects with `io.CacheFull` —
-that write was asked for, so the caller hears about it.
+retried, and an explicit [`io.cache.save`](#pre-populating-with-save) rejects — that write was
+asked for, so the caller hears about it. A refusal rejects with `io.CacheFull`, whose `name` is
+`'QuotaExceededError'`, the platform's own name for the condition, so a caller already branching
+on it for IndexedDB or Web Storage handles this unchanged. A backend that failed for some cause
+of its own is **not** rewrapped: its error propagates as itself, since a dead database handle is
+not a full cache.
 
 ```js
 io.on('cache-skip', ({key, bytes, reason, quota, usage, expired, evicted}) => {
@@ -129,9 +137,10 @@ io.on('cache-skip', ({key, bytes, reason, quota, usage, expired, evicted}) => {
 });
 ```
 
-`reason` is `'too-large'`, `'quota'`, or `'error'` (the backend failed for some other cause, which is
-also never allowed to fail the request). `quota` and `usage` come from
-`navigator.storage.estimate()` where it exists, and are absent otherwise.
+The event's `reason` is `'too-large'`, `'quota'`, or `'error'`; `io.CacheFull.reason` is only ever
+the first two, because the third is the backend's own error. `quota` and `usage` come from
+`navigator.storage.estimate()` where it exists, and are absent otherwise. `partial` counts entries
+a recovery pass could not remove.
 
 Quota failures are recognized across backends by shape: a `QuotaExceededError` (or Firefox's
 `NS_ERROR_DOM_QUOTA_REACHED`, or the legacy `DOMException` code `22`) from Web Storage, IndexedDB,

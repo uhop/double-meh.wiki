@@ -105,6 +105,9 @@ io.cache.storage = {
 };
 ```
 
+`clear()` finishes what it starts and rejects with an `AggregateError` when some entries could not
+be removed, so a partial wipe is visible; the built-in filesystem backend does this.
+
 Let a full store's error out of `set` rather than swallowing it — a `QuotaExceededError`, an
 `ENOSPC`, or a `SQLITE_FULL` is recognized by the cache, which then sweeps, evicts and retries
 before giving up (see [Cache § When the store will not take it](services-cache)). A backend that

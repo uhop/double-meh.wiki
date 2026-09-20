@@ -92,6 +92,33 @@ io.retry.detach();
 io.retry.attach();
 ```
 
+## What the failure carries
+
+When every attempt fails, the last error is the one thrown, with its type intact — so
+`instanceof io.BadStatus` and `instanceof io.TimedOut` branches read exactly as they did before. The
+attempts it hides are not discarded: they are combined into an `AggregateError` on the **cause
+chain**, ordered as they happened.
+
+```js
+const aggregateIn = error => {
+  for (let cur = error; cur; cur = cur.cause) if (cur instanceof AggregateError) return cur;
+};
+
+try {
+  await io.get('/api/flaky', null, {retry: {retries: 2}});
+} catch (error) {
+  const all = aggregateIn(error);
+  if (all) console.warn(all.message, all.errors); // 'io.retry: 3 attempts failed'
+}
+```
+
+Walk the chain rather than reading `error.cause` directly: the depth depends on whether the outer
+error mapping had to wrap the final error, so a raw transport failure sits one level deeper than an
+error that was already an `IOError`. A single failed attempt combines nothing and allocates nothing.
+
+Attempts are also reported live on the `'retry'` [event](events) as they happen, which is the better
+place to watch them when you are not catching.
+
 ## See also
 
 - [Core API](Core-API)
