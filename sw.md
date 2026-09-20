@@ -96,6 +96,21 @@ Two page-side writers can feed it:
   their real URLs, so the SW serves them to unadorned `fetch()` calls and to other tabs.
 - The `sw` transport — the SW itself stores every GET it fetches for the page.
 
+Either writer can be armed from the `<head>`, before the library has loaded. The
+[code-forward](Concepts%3A-code-forward) drain runs `setup` before `arrived`, so a script that
+queues the flag and hands over a bundle in the same block lands every part in `io-shared`:
+
+```html
+<script>
+  const dm = (window.__doubleMeh ||= {});
+  (dm.setup ||= []).push(io => (io.bundle.writeThrough = true));
+  // ...then the bundle hand-over; see code-forward for the full request
+</script>
+```
+
+A prefetch written through this way outlives the navigation that started it and is visible to every
+other tab, which a page-local cache cannot do.
+
 A custom name (`writeThrough: 'my-cache'`) must match the SW's configured cache tier; prefer the
 default unless the SW side is reconfigured too. The page-side [storage backend](storage)
 `cacheApiStorage` is a different animal — it stores decoded envelopes under synthetic keys and
@@ -140,6 +155,7 @@ it.
 
 - [cache](services-cache) — `remove` patterns and invalidation semantics.
 - [bundle](bundle) — client-side bundling and `writeThrough`.
+- [code-forward](Concepts%3A-code-forward) — arming either writer from the `<head>`.
 - [Events](events) — the `sw` event rides the standard event surface.
 - [Cookbook: deduping & prefetch](Cookbook%3A-deduping-and-prefetch) — the prefetch/adopt recipes.
 - [The fetch transport](transports-fetch) — the default transport and custom registration.
