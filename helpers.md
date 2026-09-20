@@ -85,16 +85,36 @@ for await (const row of io.paginate('/logs', {level: 'error'})) {
 
 ## io.getByIds(url, ids, options?)
 
-A batch read for a set of identifiers: one request instead of N. The natural form is a plain, **cacheable** `GET` with the list comma-joined into one `ids` parameter; when the built URL would exceed `io.getByIds.urlLimit` (default 2000 characters), it falls back to a `POST` carrying `{keys: [...]}` in the body — still a read, at the cost of cacheability.
+A batch read for a set of identifiers: one request instead of N. The natural form is a plain, **cacheable** `GET` with the list comma-joined into one `ids` parameter; when the built URL would exceed `io.getByIds.urlLimit` (default 2000 characters), the list moves into a body instead.
 
 ```js
 const result = await io.getByIds('/users/by-ids', ['yr8', '6Rc', '3kTMd']);
 // GET /users/by-ids?ids=yr8,6Rc,3kTMd
 // → {data: [{...}, {...}, null]}  — length-preserving, misses come back as null
 
-// thousands of ids? the list moves to a POST body automatically
+// thousands of ids? the list moves to a body automatically
 await io.getByIds('/users/by-ids', manyIds);
+// POST /users/by-ids  {keys: [...]}
 ```
+
+### The overflow body: POST or QUERY
+
+`io.getByIds.overflow` decides which verb carries it, and the default is `'post'`.
+
+A `POST` is what the pattern has always used, and it costs the cacheability the `GET` form had:
+nothing shares or stores an unsafe method, so a batch read that overflows is refetched every
+time. [`QUERY`](key#the-body-dimension) carries the same `{keys: [...]}` body and says the truth
+about it — a safe, idempotent read — so it is tracked and cached like the `GET`, keyed by
+its body, and two different id lists are two entries rather than one collision.
+
+```js
+io.getByIds.overflow = 'query'; // where the server speaks it
+```
+
+It is opt-in because the server has to accept the method; there is no automatic substitution
+either way, and a server that does not know `QUERY` answers `405`. For what that costs at the
+edge, see [the bundler's envelope](bundle#why-the-envelope-is-a-put) — the same caching gap
+applies to any intermediary between you and the API.
 
 Other request options compose — `fields`/`expand` lowering and `query` params stay on the URL in both forms. The response passes through as-is (conventionally the length-preserving `{data: [...]}` envelope, in the caller's order).
 
