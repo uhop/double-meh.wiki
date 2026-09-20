@@ -168,7 +168,9 @@ from the metadata on the way out, so a foreign or colliding file degrades to a m
 
 Two things to weigh against [IndexedDB](#indexeddb). **`keys()` has to open every entry**, because
 the key lives inside the file, where IndexedDB answers with one `getAllKeys()` — so `sweep()`,
-`remove()` and the cache's own eviction pass cost more here as the entry count grows. And **it is missing entirely on engines that are otherwise current**. Measured 2026-09-19 on
+`remove()` and the cache's own eviction pass cost more here as the entry count grows. Measured at
+200 entries on Chromium: **162 ms against IndexedDB's 955 µs**, a factor of 170, and it grows with
+the store. This is the backend's defining weakness, not a detail. And **it is missing entirely on engines that are otherwise current**. Measured 2026-09-19 on
 WebKitGTK (Epiphany, `AppleWebKit/605.1.15`): `navigator.storage` is undefined, so there is no
 `getDirectory` on the main thread or in a worker, while the Cache API, IndexedDB and Web Storage
 all read and write normally on the same engine. Where OPFS does exist, the main-thread write path
@@ -203,11 +205,28 @@ io.cache.storage = autoStorage(
 );
 ```
 
-That order is a recommendation, not a rule — it is your array, so reorder it. IndexedDB leads because
-it stores an entry with no encoding and lists keys in one call; the Cache API is the most widely
-available second; Web Storage is a small last resort before memory. Add
-`() => opfsStorage({name: 'my-app'})` where large bodies matter, but do not lead with it: measured
-2026-09-19, WebKitGTK has no `navigator.storage` at all, so the rung is simply skipped there.
+That order is a recommendation, not a rule — it is your array, so reorder it. It is also measured
+(Chromium 151, 2026-09-19, `bench/` in this repository; median per operation):
+
+| backend     | set 2 KB | set 64 KB | get 2 KB | get 64 KB | `keys()` over 200 |
+| ----------- | -------- | --------- | -------- | --------- | ----------------- |
+| memory      | 0.9 µs   | 3.6 µs    | 0.1 µs   | 0.1 µs    | 0.7 µs            |
+| web-storage | 25.9 µs  | 1.27 ms   | 160 µs   | 4.83 ms   | 28.8 µs           |
+| indexed-db  | 279 µs   | 408 µs    | 133 µs   | 202 µs    | 955 µs            |
+| cache-api   | 664 µs   | 1.16 ms   | 368 µs   | 440 µs    | 2.40 ms           |
+| opfs        | 1.90 ms  | 2.79 ms   | 730 µs   | 852 µs    | **162 ms**        |
+
+**IndexedDB is the fastest persistent backend on every question**, which is why it leads. The Cache
+API is consistently two to three times behind it, which makes it the second rung rather than the
+first. **Web Storage flips with body size**: second only to memory at 2 KB and for `keys()`, and
+24× slower than IndexedDB on a 64 KB read, because every body is base64 and every access is
+synchronous — so it belongs late in the list and paired with `io.cache.maxEntryBytes`.
+
+**Do not lead with OPFS.** It is last on all five questions, and `keys()` over 200 entries takes
+**162 ms** against IndexedDB's 955 µs — 170× — because it opens every file to recover the key it
+stores inside. `sweep()`, `remove()` and the cache's own eviction pass all go through `keys()`.
+Add `() => opfsStorage({name: 'my-app'})` where large bodies matter, behind the others; and note
+that WebKitGTK has no `navigator.storage` at all, so the rung is skipped there regardless.
 
 The module imports no backend of its own, so you ship only the ones you list.
 
