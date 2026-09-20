@@ -80,6 +80,8 @@ if (pending) await pending.promise;
 
 `io.adopt(target, source)` fulfills a key from an externally issued response (a `Promise<Response>` or `Response`) instead of the network — it marks the key flying so a later real request does not also fire, resolves all waiters, and (when the cache is active and the request is cacheable) saves the GET. This is the basis of the **code-forward** handoff: a page can pre-register in-flight keys via `fly` and later feed their responses via `adopt`, so client hydration reuses server-issued data.
 
+**Reserved keys are honored whatever the verb.** The GET-only rule in `optIn` governs _inferred_ sharing, where collapsing two `POST` calls the library happened to see together would be wrong. A key reserved by `fly` or adopted by `adopt` is an explicit claim about one request, so a later `io.post` / `io.put` / `io.query` on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent `POST` calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a `POST` one is only delivered.
+
 ```js
 io.adopt('https://example.com/me', json({from: 'prelude'}));
 const data = await io.get('https://example.com/me'); // no network — uses the adopted response

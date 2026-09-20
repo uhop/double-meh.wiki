@@ -339,21 +339,19 @@ Three details are worth knowing:
 
 ## What a hand-over is keyed by
 
-A hand-over matches a **GET**, and only a GET. Tracking and caching both opt in for safe reads
-alone, and each tests the method before it consults any option, so `track: true` and `cache: true`
-cannot widen it. Adopting a `POST`, `PUT`, or `PATCH` target resolves a promise the application's
-own call never looks at, and that call goes to the network.
+A hand-over works with any verb. The section can `POST` a search, `PUT` a bundle request, or send
+a `QUERY`, and the application's matching call resolves from it. That is what makes the request
+half worth a script at all: a link relation can only ever start a GET.
 
-A bundle request is the one non-GET target worth writing, and it works for a different reason:
-the value there is the bundle passing through the response pipeline, which splits it and seeds
-each part under the part's own GET key. For more information, see
-[Push the work to the server](#push-the-work-to-the-server).
+What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because
+collapsing two `POST` calls the library happened to see together would be wrong. Reserving
+a key with `inFlight`, or adopting one with `arrived`, is a claim about one exact request, so the
+library honors it whatever the verb. An unreserved `POST` behaves as it always has: two concurrent
+ones are two requests.
 
-Within GET the section has the whole platform: `URLSearchParams`, any headers it likes. Only the
-_identity_ has to line up, and a target is keyed by **the canonical URL, query included, plus a
-non-default `Accept`**.
+A target is keyed by **the method, the canonical URL with its query, and a non-default `Accept`**.
 
-A dashboard read with query parameters, a pinned format, and a custom header, inside the
+A `PUT` dashboard read with query parameters, a pinned format, and a custom header, inside the
 code-forward `<script>`:
 
 ```html
@@ -367,12 +365,15 @@ code-forward `<script>`:
   const url = '/api/dashboard?' + qs;
 
   (dm.arrived ||= []).push([
-    url,
+    {method: 'PUT', url: url},
     fetch(url, {
+      method: 'PUT',
       headers: {
         Accept: 'application/json', // pin the format: a server may otherwise answer XML
+        'Content-Type': 'application/json',
         'X-Tenant': 'acme' // credentials ride the cookie, so there is nothing to read here
-      }
+      },
+      body: JSON.stringify({layout: 'compact'})
     })
   ]);
 </script>
@@ -382,36 +383,50 @@ The application's own call, in its own module, is adopted whether it repeats the
 describes the request structurally. Both produce the same key:
 
 ```js
-const board = await io.get({
-  url: '/api/dashboard',
-  query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}
-});
+const board = await io.put(
+  {url: '/api/dashboard', query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}},
+  {layout: 'compact'}
+);
 ```
 
 What does and does not affect identity:
 
-- **The method**, which is always `GET` for a hand-over that the application will match.
+- **The method** does. Hand over the same verb the early `fetch` used. A GET hand-over is not
+  consumed by a `PUT` to the same URL, and the reverse holds too.
 - **Query parameters** do, and their **order does not** — the key sorts the query, so the
   structural `query` bag and a hand-built string agree. The fragment is dropped.
 - **Ordinary headers do not.** `X-Tenant`, `Authorization`, anything else is free, and they need
   not appear on the target at all.
+- **The body does not.** Identity is the request's address, so the hand-over has to agree on the
+  verb and the URL and nothing else. With a GET there is rarely a body to disagree about. With a
+  `POST` this is the thing to watch: two different payloads to one URL share a key, so reserve a
+  key only for the call the application is going to make.
 - **`Accept` does, unless it is the default.** Pinning the format explicitly is good practice,
   because a server that can answer XML will, given the chance. `Accept: application/json` is free
   here: it **folds to the base key**, so sending it and omitting it are one identity. That is why
-  the preceding example sets the header and the target is a bare URL.
+  the preceding example sets the header and the target says nothing about it.
 
   A different media type is a different identity, and then the target has to say so, or the
   application's call computes another key and goes to the network again:
 
   ```js
   (dm.arrived ||= []).push([
-    {url: url, accept: 'application/vnd.api+json'},
-    fetch(url, {headers: {Accept: 'application/vnd.api+json'}})
+    {method: 'PUT', url: url, accept: 'application/vnd.api+json'},
+    fetch(url, {
+      method: 'PUT',
+      headers: {Accept: 'application/vnd.api+json', 'Content-Type': 'application/json'},
+      body: JSON.stringify({layout: 'compact'})
+    })
   ]);
   ```
 
   On the target, `accept: '…'` as an option and an `Accept` header are equivalent. Both reach the
   key.
+
+**A hand-over is consumed once.** The entry is removed as it resolves, so a second call on the
+same key goes to the network. Caching is what makes a value outlive the first read, and caching
+follows the HTTP rules: a GET hand-over is saved when the cache is active, a `POST` or `PUT` one
+is delivered to its waiter and never stored.
 
 A mismatch is never an error. The promise is not found, the request runs again, and the page still
 works; the only symptom is the second call you were trying to avoid.
@@ -469,11 +484,10 @@ yet is seeded for a future request. Inside the code-forward `<script>`:
 </script>
 ```
 
-The `PUT` target here is the exception noted under
-[what a hand-over is keyed by](#what-a-hand-over-is-keyed-by), and it works for a different
-reason. Nothing will ever ask for `/api/bundle` again, so its key is irrelevant. The
-response still passes through the pipeline, where the unbundler splits it and adopts each part
-under the part's own GET key.
+Nothing will ever ask for `/api/bundle` again, so its own key does no work here. The route the
+response takes is what counts: it passes through the pipeline, where the unbundler splits it and
+adopts each part under the part's own key, and those are the keys the application's calls
+compute.
 
 The server answers `application/vnd.double-meh.bundle+json` with `{v: 1, parts: [...]}`, each part
 carrying `url`, `status`, `headers` and `body` (`encoding: "base64"` for binary).
