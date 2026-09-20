@@ -48,11 +48,12 @@ Read the property after the fact; listen for the event to catch it as it happens
 callback is early enough. An application that expects persistence and lands on memory instead has
 a cold cache and no other symptom, which is what these two exist to prevent.
 
-**The browser tier is gated on `window`, not on the APIs being present.** Node exposes a
-process-global `sessionStorage`, and Deno exposes `caches` and, with `--location`, Web Storage.
-A presence check would hand a CLI a store that every instance in the process shares. So outside a
-browser page the ladder is memory alone, and that includes a worker: set `io.cache.storage`
-explicitly there.
+**Each rung reads its API off `window`, which is the gate as well as the accessor.** No CLI
+runtime defines `window`, and a worker has `self` instead, so `window.indexedDB` and its siblings
+are absent exactly where they should be. A bare `typeof indexedDB` check would not do it: Node
+exposes a process-global `sessionStorage` and Deno exposes `caches`, either of which would hand a
+CLI a store that every instance in the process shares. Outside a browser page the ladder is
+memory alone, a worker included; set `io.cache.storage` explicitly there.
 
 **Every instance in a page shares the store.** The rungs are origin-scoped and named
 `double-meh`, which is what lets the cache survive a navigation, and it means `io.create()`

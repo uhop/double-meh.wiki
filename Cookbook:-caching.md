@@ -71,6 +71,31 @@ await io.cache.remove(/\/users\//); // RegExp over the key
 await io.cache.remove(key => key.includes('draft')); // predicate over the key
 ```
 
+A prefix string is compared literally, so `/users/1*` matches `/users/12` as well as
+`/users/1/posts`. That is the shape a REST hierarchy walks into: when a resource changes its
+sub-resources are stale too, and those are what you want to drop, without taking its numeric
+neighbours along. Two calls say it without a pattern:
+
+```js
+await io.cache.remove('https://api.example.com/users/1'); // the resource
+await io.cache.remove('https://api.example.com/users/1/*'); // and everything under it
+```
+
+That covers the resource and its sub-resources, and an exact URL owns its `accept` variants, so
+one call clears every representation of it. What it leaves behind is a **query variant of the
+resource itself** — `/users/1?fields=name` is a different canonical URL, so neither call
+matches it. Where a resource is read with `fields`, `sort`, `expand`, or paging, match the key
+with a boundary group instead:
+
+```js
+await io.cache.remove(/^GET https:\/\/api\.example\.com\/users\/1(\/|\?|$)/);
+```
+
+The group is what keeps `/users/12` out: `/` for a sub-resource, `?` for a query on the resource,
+`$` for the bare URL. A prefix string also has to be absolute unless a `location` exists to
+resolve it against, so it is a browser-only shortcut; an absolute URL or a `RegExp` works
+everywhere.
+
 ## Clear everything or sweep the expired
 
 `clear()` drops the whole cache; `sweep()` removes only entries past their TTL, which is useful to run on a timer to reclaim memory.
