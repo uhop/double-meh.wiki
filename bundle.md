@@ -32,16 +32,17 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 
 ## Configuration
 
-| Knob           | Default | Meaning                                                                                                                                                                           |
-| -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`          | `''`    | The default bundler endpoint; bundling is inert until set.                                                                                                                        |
-| `method`       | `'PUT'` | The envelope's verb. See [Why the envelope is a PUT](#why-the-envelope-is-a-put).                                                                                                 |
-| `waitTime`     | `20`    | Auto-flush window of the default bundle, ms.                                                                                                                                      |
-| `maxSize`      | `20`    | A window reaching this flushes immediately; larger flushes chunk.                                                                                                                 |
-| `minSize`      | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                                                             |
-| `maxWait`      | `500`   | Safety auto-flush for named bundles, ms.                                                                                                                                          |
-| `writeThrough` | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-shared"` — the [SW integration](sw) shared tier) so a service worker can serve them to unadorned `fetch()`. |
-| `streaming`    | `false` | Ask the bundler for the streamed `+jsonl` framing and resolve each waiter as its part arrives. See [Streaming](#streaming).                                                       |
+| Knob                | Default | Meaning                                                                                                                                                                           |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`               | `''`    | The default bundler endpoint; bundling is inert until set.                                                                                                                        |
+| `method`            | `'PUT'` | The envelope's verb. See [Why the envelope is a PUT](#why-the-envelope-is-a-put).                                                                                                 |
+| `waitTime`          | `20`    | Auto-flush window of the default bundle, ms.                                                                                                                                      |
+| `maxSize`           | `20`    | A window reaching this flushes immediately; larger flushes chunk.                                                                                                                 |
+| `minSize`           | `2`     | Below this a flush sends its requests individually — a degenerate bundle is not worth the round-trip.                                                                             |
+| `maxWait`           | `500`   | Safety auto-flush for named bundles, ms.                                                                                                                                          |
+| `writeThrough`      | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-shared"` — the [SW integration](sw) shared tier) so a service worker can serve them to unadorned `fetch()`. |
+| `retryIndividually` | `false` | On a rejected envelope, send each request on its own instead of failing every caller. See [When a bundle is rejected](#when-a-bundle-is-rejected).                                |
+| `streaming`         | `false` | Ask the bundler for the streamed `+jsonl` framing and resolve each waiter as its part arrives. See [Streaming](#streaming).                                                       |
 
 Multiple bundlers select by host or by URL; the first match wins, and `io.bundle.url` is the
 catch-all.
@@ -64,12 +65,42 @@ not meant to handle, and it may reject the **whole bundle** for one of them — 
 stray URL swept in by a loose prefix fails every request in that window, not just itself. Selecting
 by host keeps foreign URLs out of the envelope in the first place.
 
-Client-side selection is routing, not enforcement: the bundler decides what it will fetch, since
-the envelope is built from whatever URLs the page asked for. Two deployment notes follow. Leave
-`io.bundle.url` empty when you use per-host bundlers, or it becomes a catch-all that ships every
-bundled request, to any host, to one endpoint. And an unrouted host passes through on its own when
-bundling is on by default (`io.bundle.theDefault`); an explicit `bundle: true` with no matching
-bundler is a `TypeError` instead, which is the loud form.
+Client-side selection is routing, not enforcement. A bundler is reachable by anyone who can post
+to it, and nobody wants a free-for-all proxy, so the bundler checks each host and URL in the
+envelope against an allow list of its own and rejects what is not on it — usually behind auth as
+well. Selecting by host on the client keeps foreign URLs out of the envelope; it is not what makes
+the bundler safe.
+
+Two deployment notes follow. Leave `io.bundle.url` empty when you use per-host bundlers, or it
+becomes a catch-all that ships every bundled request, to any host, to one endpoint. And an
+unrouted host passes through on its own when bundling is on by default (`io.bundle.theDefault`);
+an explicit `bundle: true` with no matching bundler is a `TypeError` instead, which is the loud
+form.
+
+## When a bundle is rejected
+
+Every caller in the window fails. The envelope is one request, so its rejection is theirs, and
+`io.cache` never saw the responses that were never fetched.
+
+`retryIndividually` changes that: each request in the window continues down its own chain, as
+though it had never been bundled, and the page gets its data at the cost of the round trips
+bundling was saving.
+
+```js
+io.bundle.retryIndividually = true;
+io.bundle.register({url: '/b', host: 'api.example.com', retryIndividually: true}); // or per bundler
+```
+
+It is off by default on purpose. A rejected envelope means a misconfiguration on one side or the
+other — the bundler does not serve one of those hosts, or the endpoint is wrong — and a
+silent recovery hides it, while asking a bundler that meant to refuse to answer the same requests
+one at a time. Turn it on where availability during a misconfiguration matters more than
+finding out about it quickly.
+
+The fallback covers a **rejected** envelope. A failure part-way through reading a streamed bundle
+is a torn or malformed response rather than a refusal, so it still fails the callers that had not
+yet received a part; retrying there would hide a protocol fault. Parts that already landed are
+settled either way.
 
 ## Why the envelope is a PUT
 
