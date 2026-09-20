@@ -116,10 +116,21 @@ written as `null`, the same sentinel the filesystem backend uses. Each record ca
 an encoding tag, and anything that fails to parse, or announces a format this build does not know,
 degrades to a cache miss rather than an error.
 
-Two consequences worth planning for. Base64 costs about a third more than the raw bytes, and the
-quota is roughly 5 MB per origin, shared with everything else the page stores — so this is a small
-cache, and `io.cache.maxEntryBytes` is worth setting alongside it. Reads and writes are synchronous
-and block the main thread, so large bodies belong in the Cache API or IndexedDB instead.
+Two consequences worth planning for. Base64 costs about a third more than the raw bytes (1.33
+characters per byte), and the quota is roughly 5 MB per origin, shared with everything else the page
+stores — so this is a small cache, and `io.cache.maxEntryBytes` is worth setting alongside it. Reads
+and writes are synchronous and block the main thread, so large bodies belong in the Cache API or
+IndexedDB instead.
+
+Base64 is the right encoding here, measured rather than assumed (2026-09-19). Quota is charged by
+character for any string whose code units are all `U+00FF` or below, on both engines tested: Chromium
+counts UTF-16 units throughout, while WebKit charges one unit per character until a code point above
+`U+00FF` widens its internal string, at which point the cost doubles. Both base64 and a raw latin1
+binary string stay under that threshold, so the comparison is purely characters per byte — and a
+latin1 body, at 1.00, would beat base64's 1.33 by a third. It does not, because the entry is stored
+as one JSON document and `JSON.stringify` escapes every byte below `0x20` to six characters, which
+takes latin1 to 1.56 per byte. Storing the body under its own key, outside the JSON, would recover
+the 33%, at the cost of two keys per entry and a window where a write is half-applied.
 
 ## OPFS
 
@@ -142,11 +153,15 @@ from the metadata on the way out, so a foreign or colliding file degrades to a m
 
 Two things to weigh against [IndexedDB](#indexeddb). **`keys()` has to open every entry**, because
 the key lives inside the file, where IndexedDB answers with one `getAllKeys()` — so `sweep()`,
-`remove()` and the cache's own eviction pass cost more here as the entry count grows. And **the
-main-thread write path is young**: `createWritable()` is Chrome 86 and Firefox 111 but Safari 26
-(September 2025). The read side goes back to Safari 15.2, as does the worker-only
-`createSyncAccessHandle()`, which this backend does not use because it would mean the library owning
-a dedicated worker. Feature-detect before making it a default.
+`remove()` and the cache's own eviction pass cost more here as the entry count grows. And **it is missing entirely on engines that are otherwise current**. Measured 2026-09-19 on
+WebKitGTK (Epiphany, `AppleWebKit/605.1.15`): `navigator.storage` is undefined, so there is no
+`getDirectory` on the main thread or in a worker, while the Cache API, IndexedDB and Web Storage
+all read and write normally on the same engine. Where OPFS does exist, the main-thread write path
+is still young — `createWritable()` is Chrome 86 and Firefox 111 but Safari 26 (September 2025) —
+and the read side plus the worker-only `createSyncAccessHandle()` go back to Safari 15.2. So
+**always feature-detect `navigator.storage?.getDirectory` before choosing this backend**, and never
+infer support from a version string: WebKitGTK reports `Version/60.5`, which maps to no Safari
+release.
 
 ## Writing your own
 

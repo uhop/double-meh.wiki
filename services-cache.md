@@ -138,8 +138,9 @@ io.on('cache-skip', ({key, bytes, reason, quota, usage, expired, evicted}) => {
 ```
 
 The event's `reason` is `'too-large'`, `'quota'`, or `'error'`; `io.CacheFull.reason` is only ever
-the first two, because the third is the backend's own error. `quota` and `usage` come from
-`navigator.storage.estimate()` where it exists, and are absent otherwise. `partial` counts entries
+the first two, because the third is the backend's own error. `quota` and `usage` come from `navigator.storage.estimate()`, and are
+absent when it is not there — which is not an edge case: measured 2026-09-19, WebKitGTK ships no
+`navigator.storage` at all, so a beacon must treat both as optional rather than assume a number. `partial` counts entries
 a recovery pass could not remove.
 
 Quota failures are recognized across backends by shape: a `QuotaExceededError` (or Firefox's
