@@ -1,14 +1,15 @@
 # Storage backends
 
-[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Five backends ship under `double-meh/storage/`:
+[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Six backends ship under `double-meh/storage/`:
 
-| Backend    | Import                             | Platform         | Persistence                                           |
-| ---------- | ---------------------------------- | ---------------- | ----------------------------------------------------- |
-| memory     | `double-meh/storage/memory.js`     | everywhere       | none — per instance (the default)                     |
-| filesystem | `double-meh/storage/fs.js`         | Node, Bun, Deno  | survives runs; shared across processes                |
-| SQLite     | `double-meh/storage/sqlite.js`     | Node ≥ 22.5, Bun | survives runs; many small entries, concurrent writers |
-| Cache API  | `double-meh/storage/cache-api.js`  | browsers, Deno   | survives reloads                                      |
-| IndexedDB  | `double-meh/storage/indexed-db.js` | browsers         | survives reloads                                      |
+| Backend     | Import                              | Platform         | Persistence                                           |
+| ----------- | ----------------------------------- | ---------------- | ----------------------------------------------------- |
+| memory      | `double-meh/storage/memory.js`      | everywhere       | none — per instance (the default)                     |
+| filesystem  | `double-meh/storage/fs.js`          | Node, Bun, Deno  | survives runs; shared across processes                |
+| SQLite      | `double-meh/storage/sqlite.js`      | Node ≥ 22.5, Bun | survives runs; many small entries, concurrent writers |
+| Cache API   | `double-meh/storage/cache-api.js`   | browsers, Deno   | survives reloads                                      |
+| IndexedDB   | `double-meh/storage/indexed-db.js`  | browsers         | survives reloads                                      |
+| Web Storage | `double-meh/storage/web-storage.js` | browsers, Deno   | the tab, or the origin with `localStorage`            |
 
 Swap one in by assigning `io.cache.storage`:
 
@@ -90,6 +91,34 @@ database name, default `'double-meh'`).
 Quota is the origin's storage pool, shared with the Cache API, rather than Web Storage's few
 megabytes. Support is old everywhere that matters — Chrome 23, Firefox 10, Safari 8 — and it works
 in workers and service workers.
+
+## Web Storage
+
+`sessionStorage` by default, `localStorage` when you pass it — the parity backend for apps coming
+from `heya-io`, and the one to choose when a cache should die with the tab.
+
+```js
+import {webStorage} from 'double-meh/storage/web-storage.js';
+
+io.cache.storage = webStorage({name: 'my-app'}); // sessionStorage
+io.cache.storage = webStorage({store: localStorage, name: 'my-app'}); // outlives the tab
+```
+
+It is also the only backend with no container of its own, so `name` becomes a **key prefix**
+(`my-app:<cache key>`). `clear()` and `keys()` filter on it and touch nothing else in the store —
+`store.clear()` would wipe the whole origin, the application's own auth token included, which is the
+one trap worth naming. Keys are snapshotted before removal, because removing during an index walk
+shifts every later index.
+
+Web Storage holds strings, so an entry is JSON with the body base64-encoded and `expiresAt: Infinity`
+written as `null`, the same sentinel the filesystem backend uses. Each record carries a version and
+an encoding tag, and anything that fails to parse, or announces a format this build does not know,
+degrades to a cache miss rather than an error.
+
+Two consequences worth planning for. Base64 costs about a third more than the raw bytes, and the
+quota is roughly 5 MB per origin, shared with everything else the page stores — so this is a small
+cache, and `io.cache.maxEntryBytes` is worth setting alongside it. Reads and writes are synchronous
+and block the main thread, so large bodies belong in the Cache API or IndexedDB instead.
 
 ## Writing your own
 
