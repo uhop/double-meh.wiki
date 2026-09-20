@@ -1,6 +1,6 @@
 # Bundle transport
 
-Batches eligible GETs into **one** `PUT` to a bundler endpoint and transparently unbundles the combined response — each request keeps its own promise, cache entry, ETag/304 revalidation, and error. The win is **compression locality** (many small responses share one compression window; measured ~40–48% fewer bytes on bursts of small JSON) plus cross-origin aggregation no HTTP/2 connection can do. Off by default: bundling needs a server counterpart.
+Batches eligible GETs into **one** `PUT` to a bundler endpoint and transparently unbundles the combined response — each request keeps its own promise, cache entry, ETag/304 revalidation, and error. The win is **compression locality** (many small responses share one compression window; measured ~40–48% fewer bytes on bursts of small JSON) plus cross-origin aggregation no HTTP/2 connection can do. Off by default: bundling needs a server counterpart, which [double-meh-bundler](https://github.com/uhop/double-meh-bundler) provides (`npm i double-meh-bundler`).
 
 ```js
 import io from 'double-meh';
@@ -69,15 +69,18 @@ Two things worth knowing before turning it on:
 
 The unbundler keys on the response MIME type (`application/vnd.double-meh.bundle+json`), not on the endpoint — **any** response shaped as a bundle is unpacked: parts with waiters resolve them; unclaimed parts are treated as prefetches and adopt-seeded into the cache for future requests. Pair with `io.bundle.fly(['/api/x'])` to hold a promise for a part you expect some endpoint to push.
 
+That makes a purpose-built route a **custom bundler**: an endpoint can run a cascade server-side (fetch A, derive B from it, collect whatever else the page needs) and return all of it as one bundle, in whatever order it likes. A part needs a `url` to be adoptable; `id` matters only for correlating a caller that is already waiting, so a cascade endpoint can omit ids entirely. Pairs well with [code-forward](Concepts%3A-code-forward), where a page's whole cold start becomes one request.
+
 This inspector handles the buffered form only, and matches the content type by **essence** rather than prefix — `…bundle+json` is a string prefix of `…bundle+jsonl`, so a `startsWith` test would unpack a streamed body as if it were a document. Streamed bundles are read by the send itself, not by the inspector, so a `+jsonl` payload pushed from an unrelated endpoint is not adopted.
 
 ## The wire format (v1)
 
-Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json` (or `…+jsonl` when streamed — a `{"v":1}` header line then one part per line, same part shape, so `v` stays 1 and the content type is the discriminator); envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record; the reference implementation is the `bundle` route of the test-server fixtures plugin.
+Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json` (or `…+jsonl` when streamed — a `{"v":1}` header line then one part per line, same part shape, so `v` stays 1 and the content type is the discriminator); envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record. [double-meh-bundler](https://github.com/uhop/double-meh-bundler) is the server implementation — a web-standard fetch handler with Node and Koa adapters, buffered or streamed — and the `bundle` route of the test-server fixtures plugin is the minimal in-repo reference.
 
 ## See also
 
 - [Caching cookbook](Cookbook%3A-caching)
 - [Code-forward](Concepts%3A-code-forward)
 - [Requests & options](Requests-and-options)
+- [double-meh-bundler](https://github.com/uhop/double-meh-bundler) — the server side of the protocol
 - [Compression encoders](encoders)
