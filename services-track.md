@@ -63,7 +63,10 @@ const [w, r] = await Promise.all([waiter, real]); // both resolve to the landed 
 
 These expose the in-flight registry directly:
 
-- `io.track.fly(target)` — get (creating if needed) the deferred for a target.
+- `io.track.fly(target)` — get (creating if needed) the deferred for a target, and mark the key
+  as flying so no request of its own fires for it. Use it when the request is already under way
+  somewhere else and its response will arrive by another route; `io.adopt` is what delivers it.
+  A key reserved this way and never adopted leaves its waiters pending.
 - `io.track.flyByKey(key)` — same, addressed by a raw key from `io.makeKey`.
 - `io.track.isFlying(target)` — the deferred if the key is currently in flight, else `undefined`.
 

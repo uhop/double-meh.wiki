@@ -97,13 +97,48 @@ Three channels cross the gap, and all three are names agreed in advance:
 
 Two returns, and a page can take either one alone:
 
-- **The network starts earlier.** A request fired from `<head>` runs its round trip while the
-  browser is still downloading, parsing, and executing the application. Measure that interval on
-  your own page before spending anything on closing it; it is what the technique has to work with.
+- **The network starts earlier.** Applications are large, and the techniques that load them
+  assume the browser fetches and executes the code asynchronously. A request fired from `<head>`
+  short-circuits that wait: its round trip overlaps the download, the parse, and the execution of
+  everything else. The gain is largest on a cold cache, where the application's files have to come
+  down before a line of them runs, and it survives a warm one, where parsing and startup still
+  take time. Measure that interval on your own page; it is what the technique has to work with.
 - **The first paint is already correct.** State that the stylesheet cannot know — a view chosen by
   a query parameter, a theme stored on the device — reaches the root element before the parser
   reaches the markup that depends on it. The page paints once, in the right configuration, instead
   of painting a default and rearranging.
+
+## Compared with `<link rel="preload">`
+
+The platform has a declarative way to start a fetch from the markup, and where it fits, it is the
+cheaper tool:
+
+```html
+<link rel="preload" as="fetch" href="/api/me" />
+```
+
+`rel="preload"` starts a high-priority fetch for the current navigation. `rel="prefetch"` is the
+low-priority, speculative form, aimed at a navigation that has not happened yet. Use either one
+when the request is a plain GET to a URL you can write down while authoring the page, and keep
+using it there: a link relation costs no script and runs even earlier than the section does.
+
+Four things a link relation cannot do:
+
+- **Any verb but GET.** A bundle request carrying an array of URLs is a `PUT` or a `POST`, and no
+  link relation expresses one.
+- **Custom headers.** `crossorigin` selects the CORS and credentials mode, and that is the whole
+  of the control. A tenant header, a pinned `Accept`, a correlation id: none of them.
+- **A URL computed at run time.** The `href` is literal in the markup, so it cannot be built from
+  `location`, a cookie, or a stored value.
+- **Hand the response to the library.** A preloaded response sits in the browser's cache, not in a
+  promise, so there is nothing for `double-meh` to adopt. The application's call is a second
+  `fetch` that the cache may or may not satisfy, and the request mode has to match or the browser
+  fetches again. Nothing seeds the library's own dedup entry or cache record.
+
+Dashboards are where the difference decides it. Several endpoints are needed together, which is
+best answered by one bundled request, and that means an array of URLs in a request body. Use a
+link relation for the static GETs it covers and the section for the rest; they sit in the same
+`<head>` and do not conflict.
 
 ## Optional by design
 
@@ -118,7 +153,7 @@ does.
 
 ## What has to cooperate
 
-**Nothing, for most of what the section does.** Marking the root element,
+**The platform alone**, for most of the section's work. Marking the root element,
 clearing storage, bouncing a post-login return — the flash-of-unstyled-content family — is the
 section talking to the platform and to its own CSS. No library is in that path.
 
@@ -158,13 +193,52 @@ the code-forward `<script>`:
   // 2. register interest in a key, so a later call waits instead of issuing its own request
   (dm.inFlight ||= []).push('/api/config');
 
-  // 3. queue setup to run once io exists; a promise here is awaited before anything is adopted
-  (dm.setup ||= []).push(io => io.inspect.request(injectAuth));
+  // 3. configure io before any of the above lands
+  (dm.setup ||= []).push(io => (io.cache.defaultTtl = 60000));
 </script>
 ```
 
+All three are independent and optional. A page that only wants a head start on one request pushes
+to `arrived` and leaves the other two alone.
+
+`setup` exists because a hand-over is adopted into the cache, so anything that governs the cache
+has to be in place first. Setting a TTL is the small version; swapping the storage backend is the
+substantial one, and it is asynchronous:
+
+```js
+(dm.setup ||= []).push(async io => {
+  const {indexedDbStorage} = await import('/vendor/double-meh/storage/indexed-db.js');
+  io.cache.storage = indexedDbStorage();
+});
+```
+
+A callback that returns a promise is awaited before anything is adopted, so the prefetched
+response lands in the store the page asked for and not in the default one. A callback that
+rejects does not wedge the drain; the adoption still happens.
+
 The library keeps whatever object it finds under that name, so a reference captured here stays
 valid after the library loads.
+
+### Which channel does what
+
+Pick by what you have when you write the line:
+
+| You have                                                   | Use                        |
+| ---------------------------------------------------------- | -------------------------- |
+| A response, or a promise of one                            | `arrived`                  |
+| A request already under way elsewhere, delivered later     | `inFlight`, then `arrived` |
+| Something `io` has to be told before either of those lands | `setup`                    |
+
+**`arrived` is the common case.** It claims the key as it is called, so an application call for
+that key waits on your promise instead of issuing a request of its own. The section fires the
+`fetch` and hands the promise over in the same breath, and nothing else is needed.
+
+**`inFlight` is for a request the section did not make.** A service worker, an earlier page, or a
+separate script already has it running, and the response will arrive by some other route.
+Reserving the key tells the library not to start its own request for it, and a later `arrived`
+delivers the response to everyone waiting. The cost is the matching obligation: a key reserved
+this way and never delivered leaves the application's call waiting indefinitely, so reserve only
+what you will deliver.
 
 ### After the drain: three functions
 
@@ -200,8 +274,9 @@ is safe there. Code that resumes after an `await` can meet either shape. A respo
 loading the application, and how long that takes is out of your hands: a warm HTTP cache, a faster
 engine, or a future browser's module cache can each close the gap.
 
-A snippet that suspends must therefore ask which protocol is live. Testing the type of the
-function is the whole check, and each branch is one line:
+A snippet that suspends must therefore ask which protocol is live. The rule is the same for all
+three channels: if the post-drain function is there, call it; otherwise push onto the queue.
+Testing the type of the function is the whole check, and each branch is one line:
 
 ```html
 <script>
@@ -229,7 +304,7 @@ A body reads once. To hand over a response the snippet also reads itself, pass `
 and keep the original. The braces keep the declarations out of the shared global scope; for more
 information, see [Code-forward snippets](Cookbook%3A-code-forward-snippets).
 
-The same guard shape covers the other two channels, with the name change built in:
+The other two channels take the same shape, with the name change built in:
 
 ```js
 const use = fn => (typeof dm.use === 'function' ? dm.use(fn) : (dm.setup ||= []).push(fn));
@@ -264,11 +339,21 @@ Three details are worth knowing:
 
 ## What a hand-over is keyed by
 
-The section is a plain inline `<script>`, so it has the whole platform: any method,
-`URLSearchParams`, any headers it likes. Only the _identity_ has to line up. A target is keyed by
-**method + the built URL, query included + a non-default `Accept`**, and nothing else.
+A hand-over matches a **GET**, and only a GET. Tracking and caching both opt in for safe reads
+alone, and each tests the method before it consults any option, so `track: true` and `cache: true`
+cannot widen it. Adopting a `POST`, `PUT`, or `PATCH` target resolves a promise the application's
+own call never looks at, and that call goes to the network.
 
-A `PUT` dashboard read with query parameters, a pinned format, and a custom header, inside the
+A bundle request is the one non-GET target worth writing, and it works for a different reason:
+the value there is the bundle passing through the response pipeline, which splits it and seeds
+each part under the part's own GET key. For more information, see
+[Push the work to the server](#push-the-work-to-the-server).
+
+Within GET the section has the whole platform: `URLSearchParams`, any headers it likes. Only the
+_identity_ has to line up, and a target is keyed by **the canonical URL, query included, plus a
+non-default `Accept`**.
+
+A dashboard read with query parameters, a pinned format, and a custom header, inside the
 code-forward `<script>`:
 
 ```html
@@ -282,15 +367,12 @@ code-forward `<script>`:
   const url = '/api/dashboard?' + qs;
 
   (dm.arrived ||= []).push([
-    {method: 'PUT', url: url},
+    url,
     fetch(url, {
-      method: 'PUT',
       headers: {
-        Accept: 'application/json', // pin the format — a server may otherwise answer XML
-        'Content-Type': 'application/json',
-        'X-Tenant': 'acme' // credentials ride the cookie — nothing to read at this point
-      },
-      body: JSON.stringify({layout: 'compact'})
+        Accept: 'application/json', // pin the format: a server may otherwise answer XML
+        'X-Tenant': 'acme' // credentials ride the cookie, so there is nothing to read here
+      }
     })
   ]);
 </script>
@@ -300,38 +382,31 @@ The application's own call, in its own module, is adopted whether it repeats the
 describes the request structurally. Both produce the same key:
 
 ```js
-const board = await io.put(
-  {url: '/api/dashboard', query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}},
-  {layout: 'compact'}
-);
+const board = await io.get({
+  url: '/api/dashboard',
+  query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}
+});
 ```
 
 What does and does not affect identity:
 
-- **Method** does. Hand over the same verb the early `fetch` used.
-- **Query parameters** do, but their **order does not** — the key sorts the query, so the structural
-  `query` bag and a hand-built string agree.
-- **Ordinary headers do not.** `X-Tenant`, `Authorization`, anything else is free, and they need not
-  appear on the target at all.
-- **The body does not.** Identity is the request's address, not its payload, so the hand-over only
-  has to agree on the verb and the URL. Sending a body the application would not have sent is your
-  bug to avoid; the key will not catch it.
-- **`Accept` does, but only when it is not the default.** Pinning the format explicitly is good
-  practice, because a server that can answer XML will, given the chance. `Accept: application/json`
-  is free here: it **folds to the base key**, so sending it and omitting it are one identity. That
-  is why the preceding example sets the header and the target says nothing about it.
+- **The method**, which is always `GET` for a hand-over that the application will match.
+- **Query parameters** do, and their **order does not** — the key sorts the query, so the
+  structural `query` bag and a hand-built string agree. The fragment is dropped.
+- **Ordinary headers do not.** `X-Tenant`, `Authorization`, anything else is free, and they need
+  not appear on the target at all.
+- **`Accept` does, unless it is the default.** Pinning the format explicitly is good practice,
+  because a server that can answer XML will, given the chance. `Accept: application/json` is free
+  here: it **folds to the base key**, so sending it and omitting it are one identity. That is why
+  the preceding example sets the header and the target is a bare URL.
 
   A different media type is a different identity, and then the target has to say so, or the
   application's call computes another key and goes to the network again:
 
   ```js
   (dm.arrived ||= []).push([
-    {method: 'PUT', url: url, accept: 'application/vnd.api+json'},
-    fetch(url, {
-      method: 'PUT',
-      headers: {Accept: 'application/vnd.api+json', 'Content-Type': 'application/json'},
-      body: JSON.stringify({layout: 'compact'})
-    })
+    {url: url, accept: 'application/vnd.api+json'},
+    fetch(url, {headers: {Accept: 'application/vnd.api+json'}})
   ]);
   ```
 
@@ -393,6 +468,12 @@ yet is seeded for a future request. Inside the code-forward `<script>`:
   ]);
 </script>
 ```
+
+The `PUT` target here is the exception noted under
+[what a hand-over is keyed by](#what-a-hand-over-is-keyed-by), and it works for a different
+reason. Nothing will ever ask for `/api/bundle` again, so its key is irrelevant. The
+response still passes through the pipeline, where the unbundler splits it and adopts each part
+under the part's own GET key.
 
 The server answers `application/vnd.double-meh.bundle+json` with `{v: 1, parts: [...]}`, each part
 carrying `url`, `status`, `headers` and `body` (`encoding: "base64"` for binary).
