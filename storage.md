@@ -4,13 +4,18 @@
 
 | Backend     | Import                              | Platform         | Persistence                                           |
 | ----------- | ----------------------------------- | ---------------- | ----------------------------------------------------- |
-| memory      | `double-meh/storage/memory.js`      | everywhere       | none — per instance (the default)                     |
+| memory      | `double-meh/storage/memory.js`      | everywhere       | none — per instance; the default outside a browser    |
 | filesystem  | `double-meh/storage/fs.js`          | Node, Bun, Deno  | survives runs; shared across processes                |
 | SQLite      | `double-meh/storage/sqlite.js`      | Node ≥ 22.5, Bun | survives runs; many small entries, concurrent writers |
 | Cache API   | `double-meh/storage/cache-api.js`   | browsers, Deno   | survives reloads                                      |
 | IndexedDB   | `double-meh/storage/indexed-db.js`  | browsers         | survives reloads                                      |
 | Web Storage | `double-meh/storage/web-storage.js` | browsers, Deno   | the tab, or the origin with `localStorage`            |
 | OPFS        | `double-meh/storage/opfs.js`        | browsers         | survives reloads; large bodies                        |
+
+**The default is a ladder, not a single backend.** In a browser `io.cache.storage` resolves, on
+first use, to the first of IndexedDB, the Cache API, and `sessionStorage` that survives a real
+write-read-list-delete, falling back to memory. Everywhere else it is memory. For what that
+implies, see [The default ladder](#the-default-ladder).
 
 Swap one in by assigning `io.cache.storage`:
 
@@ -21,9 +26,45 @@ import {fsStorage} from 'double-meh/storage/fs.js';
 io.cache.storage = fsStorage({name: 'my-app'});
 ```
 
+## The default ladder
+
+`io.cache.storage` starts as `autoStorage(defaultCandidates)`. The order is settled by the
+2026-09-19 browser benchmark: IndexedDB leads every question, the Cache API trails it by two to
+three times, and Web Storage flips with body size. OPFS is left out, having come last on all five
+— `keys()` over 200 entries cost 162 ms against IndexedDB's 955 µs, and `sweep`, `remove`, and
+eviction all route through `keys()`.
+
+```js
+import {defaultCandidates} from 'double-meh/storage/candidates.js';
+// [indexedDb, cacheApi, sessionStorage, memory], each loaded on demand
+```
+
+Four things follow from it.
+
+**It is lazy and it reports its choice.** Nothing is probed until the first cached request, so a
+page that never caches never opens a store. When the ladder settles it sets `io.cache.backend` to
+the rung's name and emits a `cache-backend` [event](events) carrying `{backend, index, storage}`.
+Read the property after the fact; listen for the event to catch it as it happens, registering the listener before the first cached request — a code-forward `setup`
+callback is early enough. An application that expects persistence and lands on memory instead has
+a cold cache and no other symptom, which is what these two exist to prevent.
+
+**The browser tier is gated on `window`, not on the APIs being present.** Node exposes a
+process-global `sessionStorage`, and Deno exposes `caches` and, with `--location`, Web Storage.
+A presence check would hand a CLI a store that every instance in the process shares. So outside a
+browser page the ladder is memory alone, and that includes a worker: set `io.cache.storage`
+explicitly there.
+
+**Every instance in a page shares the store.** The rungs are origin-scoped and named
+`double-meh`, which is what lets the cache survive a navigation, and it means `io.create()`
+instances see each other's entries. Where two instances must not, give one its own `name` or its
+own backend.
+
+**The list is a starting point, not a fixture.** Pass your own order to `autoStorage` to change
+it; see [Picking one at runtime](#picking-one-at-runtime).
+
 ## memory
 
-The default: a plain `Map` behind the interface. Zero setup, zero persistence — the right fit for a
+A plain `Map` behind the interface, and the last rung of the default ladder. Zero setup, zero persistence — the right fit for a
 long-running service and intra-run dedup.
 
 ```js

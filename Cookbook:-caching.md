@@ -82,11 +82,39 @@ await io.cache.sweep(); // drop only expired entries
 setInterval(() => io.cache.sweep(), 60 * 1000);
 ```
 
+## Clear on a change of identity
+
+The default store persists, so a response cached for one user outlives the page that fetched it.
+Entries expire on their TTL, but nothing sweeps them on a schedule — `io.cache.sweep()` runs when
+you call it or when a write hits the quota — so the bytes sit in the store until something
+removes them. Two places to call `io.cache.clear()`:
+
+**At page init**, in the same bootstrap that reads your session. A page load then becomes the
+universal reset, and every identity change that goes through one is covered without tying a flush
+to each event:
+
+```html
+<script type="module">
+  import io from 'double-meh';
+
+  await io.cache.clear();
+</script>
+```
+
+**On an expiry you cannot renew**, in the flow that shows the modal and redirects, before the
+redirect leaves.
+
+The library has the primitive and no policy: nothing ties a flush to sign-in, sign-out, or a
+change of account, so a single-page application that switches identity without a page load has to
+call `clear()` itself. Server cache directives are a separate matter — `no-store` and `no-cache`
+are not honored, because the cache is application-governed by design.
+
 ## Choose a backend
 
-The default store is an in-memory `Map`. That is right for a CLI run and for tests, and wrong for a
-page: it is lost at every navigation, so a multi-page app starts cold every time. Pick by what the
-cache has to outlive.
+In a browser the default resolves to IndexedDB, falling back through the Cache API and
+`sessionStorage` to memory; outside a browser it is memory. For how that is chosen and reported,
+see [the default ladder](storage#the-default-ladder). Override it when the cache should outlive
+something else, or outlive less.
 
 | The cache should…                        | Use                                                  |
 | ---------------------------------------- | ---------------------------------------------------- |

@@ -100,7 +100,7 @@ so a partial result is visible rather than silent.
 
 ## Swappable storage
 
-The backend lives at `io.cache.storage` and defaults to an in-memory `Map`. Any object implementing `get / set / delete / clear / keys` (sync or async) can replace it. Persistent backends ship with the library — filesystem and SQLite for CLIs, the Cache API for browsers — see [Storage backends](storage).
+The backend lives at `io.cache.storage`. In a browser it defaults to a ladder that resolves on first use — IndexedDB, then the Cache API, then `sessionStorage`, then memory — and outside a browser it is memory. `io.cache.backend` names the rung that won once one has, and a `cache-backend` [event](events) announces it. Any object implementing `get / set / delete / clear / keys` (sync or async) can replace the whole thing. Because the default is origin-scoped, every instance in a page shares it. For the full set and the rules, see [Storage backends](storage).
 
 ```js
 import {fsStorage} from 'double-meh/storage/fs.js';
@@ -152,7 +152,7 @@ that throws one of those gets the ladder for free.
 
 `io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call.
 
-The adopted envelope resolves **without waiting for the storage write** — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), `io.cache.idle()` awaits all outstanding writes.
+The adopted envelope resolves **without waiting for the storage write** — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), `io.cache.idle()` awaits all outstanding writes, including a hand-over whose save has not begun: `io.adopt` registers its whole chain through `io.cache.watch`, so an adoption cannot land after a `clear()` that followed an `idle()`.
 
 ```js
 await io.adopt('https://example.com/cf', json({from: 'prefetch'}));
