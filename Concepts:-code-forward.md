@@ -50,19 +50,16 @@ three arrays:
 
 ```html
 <script>
-  window.__doubleMeh = window.__doubleMeh || {};
-  var dm = window.__doubleMeh;
+  const dm = (window.__doubleMeh ||= {});
 
   // 1. Fire the request NOW and hand the promise over to be adopted:
-  (dm.arrived = dm.arrived || []).push(['/api/me', fetch('/api/me')]);
+  (dm.arrived ||= []).push(['/api/me', fetch('/api/me')]);
 
   // 2. Register interest in an in-flight key (dedupe a request made elsewhere):
-  (dm.inFlight = dm.inFlight || []).push('/api/config');
+  (dm.inFlight ||= []).push('/api/config');
 
   // 3. Queue setup to run once io is live:
-  (dm.setup = dm.setup || []).push(function (io) {
-    io.inspect.request(injectAuth);
-  });
+  (dm.setup ||= []).push(io => io.inspect.request(injectAuth));
 </script>
 ```
 
@@ -89,16 +86,15 @@ parameters, a pinned format, and a custom header:
 
 ```html
 <script>
-  window.__doubleMeh = window.__doubleMeh || {};
-  var dm = window.__doubleMeh;
+  const dm = (window.__doubleMeh ||= {});
 
-  var qs = new URLSearchParams({view: 'summary', range: '30d'});
+  const qs = new URLSearchParams({view: 'summary', range: '30d'});
   qs.append('tags', 'billing');
   qs.append('tags', 'ops');
 
-  var url = '/api/dashboard?' + qs;
+  const url = '/api/dashboard?' + qs;
 
-  (dm.arrived = dm.arrived || []).push([
+  (dm.arrived ||= []).push([
     {method: 'PUT', url: url},
     fetch(url, {
       method: 'PUT',
@@ -142,7 +138,7 @@ What does and does not affect identity:
   call computes another key and quietly re-requests:
 
   ```js
-  (dm.arrived = dm.arrived || []).push([
+  (dm.arrived ||= []).push([
     {method: 'PUT', url: url, accept: 'application/vnd.api+json'},
     fetch(url, {
       method: 'PUT',
@@ -194,10 +190,9 @@ is seeded for a future request.
 
 ```html
 <script>
-  window.__doubleMeh = window.__doubleMeh || {};
-  var dm = window.__doubleMeh;
+  const dm = (window.__doubleMeh ||= {});
 
-  var payload = {
+  const payload = {
     v: 1,
     parts: [
       {id: 1, url: '/api/me', method: 'GET', headers: {}},
@@ -206,7 +201,7 @@ is seeded for a future request.
     ]
   };
 
-  (dm.arrived = dm.arrived || []).push([
+  (dm.arrived ||= []).push([
     {method: 'PUT', url: '/api/bundle'},
     fetch('/api/bundle', {
       method: 'PUT',
@@ -230,6 +225,24 @@ const me = await io.get('/api/me'); // served from the bundled part
 
 One request leaves the page, three answers are waiting when the app comes up, and the head script
 stays a list of URLs.
+
+**Warm the shared cache when a service worker is present.** With
+[double-meh-sw](https://github.com/uhop/double-meh-sw) installed, `io.bundle.writeThrough = true`
+also writes each part into the `io-shared` Cache API bucket, which is that worker's shared cache
+tier. The drain runs `setup` before `arrived`, so setting it from the `<head>` applies to the bundle
+handed over in the same script:
+
+```html
+<script>
+  const dm = (window.__doubleMeh ||= {});
+
+  (dm.setup ||= []).push(io => (io.bundle.writeThrough = true));
+  // ...then the `arrived` push from above
+</script>
+```
+
+The prefetch then outlives the navigation that started it and is visible to every other tab, which a
+page-local cache cannot do. See [sw](sw).
 
 **Ask for the buffered `+json` form**, as above. The streamed `+jsonl` framing is read by the bundle send itself, never by the response inspector a hand-over passes through, so a streamed bundle pushed this way is not adopted.
 
@@ -264,7 +277,7 @@ Marking the root element before the HTML is interpreted removes the intermediate
 ```html
 <head>
   <script>
-    var view = new URLSearchParams(location.search).get('view') || 'split';
+    const view = new URLSearchParams(location.search).get('view') || 'split';
     document.documentElement.classList.add('view-' + view);
     // document.documentElement.dataset.view = view; // an attribute serves equally
   </script>
@@ -290,7 +303,7 @@ The same shape covers a theme read from storage, which is where most pages meet 
 
 ```html
 <script>
-  var theme = localStorage.getItem('theme');
+  const theme = localStorage.getItem('theme');
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
 </script>
 ```
@@ -309,4 +322,5 @@ Installation fires a one-time [event](events): `io.on('ready', () => …)`.
 
 ## See also
 
-- [track](services-track) · [cache](services-cache) · [events](events) · [Core API](Core-API)
+- [Code-forward snippets](Cookbook%3A-code-forward-snippets) — ready-to-paste pieces for the slot
+- [track](services-track) · [cache](services-cache) · [bundle](bundle) · [sw](sw) · [events](events) · [Core API](Core-API)

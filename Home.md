@@ -88,5 +88,6 @@ Practical recipes — start with [Basics](Cookbook%3A-basics), then
 [caching](Cookbook%3A-caching), [deduping & prefetch](Cookbook%3A-deduping-and-prefetch),
 [retries](Cookbook%3A-retries), [mocking](Cookbook%3A-mocking),
 [streaming pipelines](Cookbook%3A-streaming-pipelines),
-[conditional writes](Cookbook%3A-conditional-writes), [multiple APIs](Cookbook%3A-multiple-apis), and
-[adapting endpoints](Cookbook%3A-adapting-endpoints).
+[conditional writes](Cookbook%3A-conditional-writes), [multiple APIs](Cookbook%3A-multiple-apis),
+[adapting endpoints](Cookbook%3A-adapting-endpoints), and
+[code-forward snippets](Cookbook%3A-code-forward-snippets).
