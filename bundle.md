@@ -43,7 +43,33 @@ A forgotten flush is not a hang: named bundles auto-flush after `io.bundle.maxWa
 | `writeThrough` | `false` | Also write parts into the Cache API (a cache name, or `true` for `"io-shared"` — the [SW integration](sw) shared tier) so a service worker can serve them to unadorned `fetch()`. |
 | `streaming`    | `false` | Ask the bundler for the streamed `+jsonl` framing and resolve each waiter as its part arrives. See [Streaming](#streaming).                                                       |
 
-Multiple bundlers select by URL: `io.bundle.register({url: '/api-bundle', match: '/api/'})` — `match` is a prefix, RegExp, or predicate; first match wins, `io.bundle.url` is the catch-all.
+Multiple bundlers select by host or by URL; the first match wins, and `io.bundle.url` is the
+catch-all.
+
+```js
+io.bundle.register({url: 'https://bundler.example.com/b', host: 'api.example.com'});
+io.bundle.register({url: '/local-bundle', host: ['a.example.com', 'b.example.com']});
+io.bundle.register({url: '/api-bundle', match: '/api/'}); // by URL prefix
+```
+
+**Prefer `host` for choosing between APIs.** It is compared against the parsed, lower-cased
+`URL.host`, so the port counts and there is no boundary to get wrong; a string, an array, a
+RegExp, or a predicate over the host all work, and a URL that will not parse matches nothing.
+`match` is for narrowing _within_ a host: a string `match` is a literal prefix, so
+`'https://api.example.com'` also matches `https://api.example.com.evil.test/steal`. Give both and
+both must pass.
+
+That prefix hazard costs availability before it costs anything else. A bundler rejects URLs it is
+not meant to handle, and it may reject the **whole bundle** for one of them — so a single
+stray URL swept in by a loose prefix fails every request in that window, not just itself. Selecting
+by host keeps foreign URLs out of the envelope in the first place.
+
+Client-side selection is routing, not enforcement: the bundler decides what it will fetch, since
+the envelope is built from whatever URLs the page asked for. Two deployment notes follow. Leave
+`io.bundle.url` empty when you use per-host bundlers, or it becomes a catch-all that ships every
+bundled request, to any host, to one endpoint. And an unrouted host passes through on its own when
+bundling is on by default (`io.bundle.theDefault`); an explicit `bundle: true` with no matching
+bundler is a `TypeError` instead, which is the loud form.
 
 ## Why the envelope is a PUT
 
