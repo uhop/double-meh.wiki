@@ -58,7 +58,7 @@ three arrays:
   // 2. Register interest in an in-flight key (dedupe a request made elsewhere):
   (dm.inFlight ||= []).push('/api/config');
 
-  // 3. Queue setup to run once io is live:
+  // 3. Queue setup to run once io is live (a promise here is awaited before anything is adopted):
   (dm.setup ||= []).push(io => io.inspect.request(injectAuth));
 </script>
 ```

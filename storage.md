@@ -1,6 +1,6 @@
 # Storage backends
 
-[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Six backends ship under `double-meh/storage/`:
+[`io.cache`](services-cache) reads and writes entries through a swappable storage interface — `get / set / delete / clear / keys`, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Seven backends ship under `double-meh/storage/`:
 
 | Backend     | Import                              | Platform         | Persistence                                           |
 | ----------- | ----------------------------------- | ---------------- | ----------------------------------------------------- |
@@ -10,6 +10,7 @@
 | Cache API   | `double-meh/storage/cache-api.js`   | browsers, Deno   | survives reloads                                      |
 | IndexedDB   | `double-meh/storage/indexed-db.js`  | browsers         | survives reloads                                      |
 | Web Storage | `double-meh/storage/web-storage.js` | browsers, Deno   | the tab, or the origin with `localStorage`            |
+| OPFS        | `double-meh/storage/opfs.js`        | browsers         | survives reloads; large bodies                        |
 
 Swap one in by assigning `io.cache.storage`:
 
@@ -119,6 +120,33 @@ Two consequences worth planning for. Base64 costs about a third more than the ra
 quota is roughly 5 MB per origin, shared with everything else the page stores — so this is a small
 cache, and `io.cache.maxEntryBytes` is worth setting alongside it. Reads and writes are synchronous
 and block the main thread, so large bodies belong in the Cache API or IndexedDB instead.
+
+## OPFS
+
+The origin private file system: one file per entry in a private directory, framed exactly as the
+filesystem backend frames its own — a JSON metadata line, then the raw body bytes. It stores bytes,
+so nothing is encoded and `expiresAt: Infinity` uses the same `null` sentinel, and the quota is the
+origin's storage pool rather than Web Storage's few megabytes. That makes it the backend for large
+bodies.
+
+```js
+import {opfsStorage} from 'double-meh/storage/opfs.js';
+
+io.cache.storage = opfsStorage({name: 'my-app'}); // a private directory of that name
+```
+
+Writes stage into a swap file and apply on `close()`, so an interrupted write leaves the previous
+entry whole rather than a truncated one — the atomicity the filesystem backend hand-rolls with a
+temporary file and a rename. Filenames are SHA-256 hashes of the cache key, and the key is re-read
+from the metadata on the way out, so a foreign or colliding file degrades to a miss.
+
+Two things to weigh against [IndexedDB](#indexeddb). **`keys()` has to open every entry**, because
+the key lives inside the file, where IndexedDB answers with one `getAllKeys()` — so `sweep()`,
+`remove()` and the cache's own eviction pass cost more here as the entry count grows. And **the
+main-thread write path is young**: `createWritable()` is Chrome 86 and Firefox 111 but Safari 26
+(September 2025). The read side goes back to Safari 15.2, as does the worker-only
+`createSyncAccessHandle()`, which this backend does not use because it would mean the library owning
+a dedicated worker. Feature-detect before making it a default.
 
 ## Writing your own
 

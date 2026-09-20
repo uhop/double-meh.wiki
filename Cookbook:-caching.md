@@ -82,6 +82,63 @@ await io.cache.sweep(); // drop only expired entries
 setInterval(() => io.cache.sweep(), 60 * 1000);
 ```
 
+## Choose a backend
+
+The default store is an in-memory `Map`. That is right for a CLI run and for tests, and wrong for a
+page: it is lost at every navigation, so a multi-page app starts cold every time. Pick by what the
+cache has to outlive.
+
+| The cache should…                        | Use                                                  |
+| ---------------------------------------- | ---------------------------------------------------- |
+| die with the tab                         | `webStorage()` — `sessionStorage`, as `heya-io` did  |
+| outlive the tab, on the same origin      | `webStorage({store: localStorage})`                  |
+| survive reloads, ordinary response sizes | `indexedDbStorage()`                                 |
+| hold large bodies                        | `opfsStorage()`                                      |
+| be shared with a service worker          | `cacheApiStorage()` — see [sw](sw)                   |
+| survive CLI runs                         | `fsStorage()`, or `sqliteStorage()` for many entries |
+
+```js
+import io from 'double-meh';
+import {indexedDbStorage} from 'double-meh/storage/indexed-db.js';
+
+io.cache.storage = indexedDbStorage({name: 'my-app'});
+```
+
+Assign it before the first request you want cached; entries already written stay in the old store.
+Full per-backend detail, including the quota and encoding trade-offs, is on
+[Storage backends](storage).
+
+## Install one from a code-forward script
+
+A [code-forward](Concepts%3A-code-forward) script runs before anything has loaded, so it cannot
+import a backend itself. Queue the swap instead: the drain runs `setup` before it adopts anything,
+and **waits for a setup callback that returns a promise**, so the prefetch handed over in the same
+script lands in the store you chose rather than in the default one.
+
+```html
+<script>
+  const dm = (window.__doubleMeh ||= {});
+
+  (dm.setup ||= []).push(async io => {
+    const {indexedDbStorage} = await import('/js/double-meh/storage/indexed-db.js');
+    io.cache.storage = indexedDbStorage({name: 'my-app'});
+  });
+
+  (dm.arrived ||= []).push(['/api/me', fetch('/api/me')]);
+</script>
+```
+
+Preload the backend so that `import()` costs no round trip:
+
+```html
+<link rel="modulepreload" href="/js/double-meh/storage/indexed-db.js" />
+```
+
+A setup callback that rejects — an import that 404s, a backend the browser refuses — does not wedge
+anything: the drain proceeds and the prefetch still lands, in the default store. Without the
+`setup` queue the swap would happen in your entry module, which runs after the drain, so the
+prefetched entries would go to the default store and the chosen one would start empty.
+
 ## See also
 
 - [Basics](Cookbook%3A-basics)
