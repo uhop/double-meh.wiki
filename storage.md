@@ -23,13 +23,28 @@ io.cache.storage = fsStorage({name: 'my-app'});
 
 ## memory
 
-The default: a plain `Map` behind the interface. Zero setup, zero persistence — the right fit for a long-running service and intra-run dedup.
+The default: a plain `Map` behind the interface. Zero setup, zero persistence — the right fit for a
+long-running service and intra-run dedup.
 
 ```js
 import {memoryStorage} from 'double-meh/storage/memory.js';
 
-io.cache.storage = memoryStorage(); // a fresh, empty store
+io.cache.storage = memoryStorage(); // unbounded
+io.cache.storage = memoryStorage({maxBytes: 64 * 1024 * 1024}); // bounded, evicting as it fills
 ```
+
+**It is unbounded by default, which is a leak wherever the process is long-lived** — a CLI daemon, a
+page that never navigates, or the last rung of a [ladder](#picking-one-at-runtime) that quietly
+caught every request. Set `maxBytes` and it drops the least recently used entries to make room; a
+read counts as use, so a hot entry survives a cold one. An entry larger than the cap is refused with
+a `QuotaExceededError`, which the cache recognizes and reports rather than evicting the whole store
+for something that could never fit. `storage.bytes` reports the current total, counting bodies and
+not metadata.
+
+Eviction here is least-recently-used, unlike the cache's own quota ladder, which evicts
+nearest-to-expiry. The difference is what each one can see cheaply: a `Map` iterates in insertion
+order, so re-inserting on read makes LRU free, while a general backend has no access timestamp to
+sort by.
 
 ## filesystem
 
