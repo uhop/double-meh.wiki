@@ -74,7 +74,7 @@ io.defaultTransport = fetchTransport;
 const user = await io.get('/api/users/1');
 ```
 
-`io.js` on its own has no transport registered, so those two lines are the minimum: without them a request has nothing to send itself with. That is four modules and 9,753 bytes over brotli, against 18 modules and 30,143 for the full entry.
+`io.js` on its own has no transport registered, so those two lines are the minimum: a request has no way to send itself until they run. That is four modules and 9,753 bytes over brotli, against 18 modules and 30,143 for the full entry.
 
 Add services one at a time, each as an install call followed by its `attach`:
 
@@ -156,11 +156,26 @@ And across a visit to all three in order, with the cache warm between pages:
 | One shared bundle         | 14,786 | 0     | 0      | 14,786 |
 | A bundle per page         | 5,372  | 9,416 | 14,786 | 29,574 |
 
-The shared bundle wins the full traversal and loses every page that uses a subset: a visitor who only ever opens A pays 14,786 for the 5,372 they need. Per-page bundles invert that — best per page, no sharing at all, and the most to maintain. Modules sit between: each page pays its own imports, and every later page pays only its delta.
+The shared bundle wins the full traversal and loses every page that uses a subset: a visitor who only ever opens A pays 14,786 for the 5,372 they need. Per-page bundles invert that, and the traversal total hides how badly. Each page is a separate artifact with no module in common, so every page is a cold cache: the second page reuses nothing from the first, however much code they share. The column only pays off for a visitor who returns to the same page, which is why few projects ship this. Modules sit between: each page pays its own imports, and every later page pays only its delta.
 
 Invalidation follows the same split. Change one module and a module-served page refetches 4,384 bytes; the shared bundle refetches all 14,786, for every visitor, because its hash moved.
 
-Minifying each file on its own is the middle path, and it needs no bundler — a minifier walks the files and the graph stays intact. It recovers 36% to 41%, which puts A within 900 bytes of a bundle built for A while keeping per-module caching. It is a build step, so it is outside what this page is about, but it is the cheap one: no graph, no chunking strategy, no split points to maintain.
+Minifying each file on its own is the middle path, and it needs no bundler: a minifier walks the files and the graph stays intact. It recovers 36% to 41% here, which puts A within 900 bytes of a bundle built for A while keeping per-module caching.
+
+Where that saving comes from is worth knowing, because the headline number misleads. Minification advertises a large cut on raw bytes, and compression has usually taken that cut already — it thrives on repeated indentation and on identifiers that repeat. Measured pass by pass on this source, against brotli instead of raw:
+
+| What is removed     | brotli saved             |
+| ------------------- | ------------------------ |
+| Comments            | 19% of the file          |
+| Whitespace proper   | 11% of what then remains |
+| Identifier renaming | about 8%                 |
+| Syntax rewriting    | about 1%                 |
+
+Whitespace and syntax rewriting nearly vanish once the bytes are compressed, which is the usual disappointment behind a file that minified to a third of its size and then compressed to about what it would have anyway. What survives compression is the part that was never repetitive: comments are prose, and prose is the one thing brotli cannot fold away.
+
+That points at a smaller step than minification for a page serving source. Stripping comments alone takes 19% off the compressed bytes, needs no renaming and no reformatting, and leaves code that still reads in devtools.
+
+The share is larger than it looks, and it does not take a comment-heavy codebase to get there. This source keeps comments to why-markers by policy, and they are 12% of its raw bytes but 19% of its compressed ones: prose retains about 47% through brotli where code retains 27%, so the prose share grows as the bytes are squeezed. Comments are written for the people editing a library, and a browser serving source downloads them on every cold visit.
 
 ### The order to apply these
 
@@ -168,7 +183,7 @@ Narrow the imports first: importing only what the page uses beats shipping one b
 
 Past that the question is what a visitor's session looks like. A site whose visitors traverse most of it is what a shared bundle is for, and the totals above say so. A site where any one page uses a slice, or one that ships often enough for invalidation to matter, is where per-module caching pays — and per-file minification takes most of the byte penalty off without giving up the granularity.
 
-For a public application on a slow network, bundling is usually still the answer, and nothing here argues against it. The case for serving modules is a page whose visitors use part of it, on a network where the round trips are cheap.
+For a public application on a slow network, bundling is usually still the answer, and none of this argues against it. The case for serving modules is a page whose visitors use part of it, on a network where the round trips are cheap.
 
 ## See also
 
