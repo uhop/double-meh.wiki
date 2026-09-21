@@ -90,4 +90,5 @@ Practical recipes — start with [Basics](Cookbook%3A-basics), then
 [streaming pipelines](Cookbook%3A-streaming-pipelines),
 [conditional writes](Cookbook%3A-conditional-writes), [multiple APIs](Cookbook%3A-multiple-apis),
 [adapting endpoints](Cookbook%3A-adapting-endpoints), and
-[code-forward snippets](Cookbook%3A-code-forward-snippets).
+[code-forward snippets](Cookbook%3A-code-forward-snippets), and
+[no-build browser pages](Cookbook%3A-no-build-browser-pages).

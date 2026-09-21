@@ -54,3 +54,5 @@
 - [Conditional writes](Cookbook%3A-conditional-writes)
 - [Multiple APIs](Cookbook%3A-multiple-apis)
 - [Adapting endpoints](Cookbook%3A-adapting-endpoints)
+- [Code‐forward snippets](Cookbook%3A-code-forward-snippets)
+- [No-build browser pages](Cookbook%3A-no-build-browser-pages)
