@@ -103,6 +103,8 @@ Preloading turns the sequential levels into one parallel batch. List the modules
 
 Listing a module's dependencies explicitly is what makes this reliable across engines, instead of assuming the browser walks the graph from the entry alone. To generate the list for whichever entry the page uses, walk the imports once at build time or by hand — the graph is small enough to read.
 
+Preloading does more for a no-build page than any other change on this page. Measured below, it recovers most of the distance to a bundle, because it replaces serial discovery with one parallel batch.
+
 Serve the folder with a long `Cache-Control` and precompressed `.br` and `.gz` files beside each module. The files change only with a version bump, so they are safe to cache immutably.
 
 ## When to bundle instead
@@ -114,9 +116,59 @@ The same source through a bundler, for comparison. esbuild built these; double-m
 | Bundled              | 1        | 95,893 | 23,669 | 20,295 |
 | Bundled and minified | 1        | 45,975 | 16,323 | 14,786 |
 
-Bundling buys one request instead of 18 and cuts brotli by half. Minification does most of that work; the bundling itself saves little, because compression already exploits the repetition across files.
+One request instead of 18, and half the brotli. Minification does most of the byte saving; the bundling itself saves little, because compression already exploits the repetition across files.
 
-Importing only what the page uses beats bundling everything. Four modules of verbs cost 9,753 bytes over brotli, and the bundled, minified full entry costs 14,786. Narrow the imports first. Bundle when the number of requests is the problem.
+### What the protocol changes, and what it does not
+
+HTTP/2 multiplexes, so the request count stops mattering much. What survives is the graph: the browser parses a module, finds its imports, asks for those, and repeats. That discovery is serial no matter how many requests share the connection.
+
+Median page load, Chromium, five runs per cell, with a fixed delay added to every response to stand in for round-trip latency:
+
+| Page                         | 2 ms | 50 ms |
+| ---------------------------- | ---- | ----- |
+| Full entry, HTTP/1.1         | 65   | 306   |
+| Full entry, HTTP/2           | 82   | 261   |
+| Full entry + preload, HTTP/2 | 59   | 154   |
+| Bundled and minified, HTTP/2 | 38   | 129   |
+
+Three things fall out of that. HTTP/2 on its own recovers little — 306 to 261 at 50 ms, about 15%, because multiplexing addresses the request count rather than the three serial levels. Preloading recovers far more, 261 to 154, landing within 25 ms of the bundle: it turns the graph into one parallel batch, which is the cost the protocol could not touch. And at 2 ms the HTTP/2 rows are _slower_ than HTTP/1.1, because the TLS handshake outweighs multiplexing when there is no latency to multiplex away.
+
+Firefox produces the same shape: 317 / 297 / 175 / 143 at 50 ms. Measured on loopback with the delay applied per response, so it models round-trip latency only; bandwidth, congestion, and connection setup on a real network are outside it. The ratios carry the finding, and the milliseconds are an artifact of this rig.
+
+### Cache granularity across a site
+
+One page's cold load is the wrong unit once a site has several pages. A bundle is one cache entry, so a visitor fetches all of it to use any of it, and one changed module invalidates the whole thing. Modules are one cache entry each, so a page fetches what it imports and a second page pays only its delta.
+
+Three pages, each importing more than the last: A sends requests, B adds cache and track, C uses everything. Cold cost per page, brotli:
+
+| Page                 | Modules as shipped | Modules minified per file | Bundle for that page | One shared bundle |
+| -------------------- | ------------------ | ------------------------- | -------------------- | ----------------- |
+| A: verbs only        | 9,753              | 6,268                     | 5,372                | 14,786            |
+| B: verbs+cache+track | 17,409             | 10,340                    | 9,416                | 14,786            |
+| C: everything        | 30,143             | 18,576                    | 14,786               | 14,786            |
+
+And across a visit to all three in order, with the cache warm between pages:
+
+| Strategy                  | A      | B     | C      | Total  |
+| ------------------------- | ------ | ----- | ------ | ------ |
+| Modules as shipped        | 9,753  | 7,656 | 12,734 | 30,143 |
+| Modules minified per file | 6,268  | 4,072 | 8,236  | 18,576 |
+| One shared bundle         | 14,786 | 0     | 0      | 14,786 |
+| A bundle per page         | 5,372  | 9,416 | 14,786 | 29,574 |
+
+The shared bundle wins the full traversal and loses every page that uses a subset: a visitor who only ever opens A pays 14,786 for the 5,372 they need. Per-page bundles invert that — best per page, no sharing at all, and the most to maintain. Modules sit between: each page pays its own imports, and every later page pays only its delta.
+
+Invalidation follows the same split. Change one module and a module-served page refetches 4,384 bytes; the shared bundle refetches all 14,786, for every visitor, because its hash moved.
+
+Minifying each file on its own is the middle path, and it needs no bundler — a minifier walks the files and the graph stays intact. It recovers 36% to 41%, which puts A within 900 bytes of a bundle built for A while keeping per-module caching. It is a build step, so it is outside what this page is about, but it is the cheap one: no graph, no chunking strategy, no split points to maintain.
+
+### The order to apply these
+
+Narrow the imports first: importing only what the page uses beats shipping one bundle of everything, at 9,753 bytes over brotli against 14,786. Then preload what remains, which closes most of the latency gap without any tooling. Those two cost nothing but attention.
+
+Past that the question is what a visitor's session looks like. A site whose visitors traverse most of it is what a shared bundle is for, and the totals above say so. A site where any one page uses a slice, or one that ships often enough for invalidation to matter, is where per-module caching pays — and per-file minification takes most of the byte penalty off without giving up the granularity.
+
+For a public application on a slow network, bundling is usually still the answer, and nothing here argues against it. The case for serving modules is a page whose visitors use part of it, on a network where the round trips are cheap.
 
 ## See also
 
