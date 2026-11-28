@@ -56,3 +56,4 @@
 - [Adapting endpoints](Cookbook%3A-adapting-endpoints)
 - [Code‐forward snippets](Cookbook%3A-code-forward-snippets)
 - [No-build browser pages](Cookbook%3A-no-build-browser-pages)
+- [esbuild bundles](Cookbook%3A-esbuild-bundles)

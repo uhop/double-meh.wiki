@@ -109,7 +109,7 @@ Serve the folder with a long `Cache-Control` and precompressed `.br` and `.gz` f
 
 ## When to bundle instead
 
-The same source through a bundler, for comparison. esbuild built these; double-meh has no bundler of its own and takes no position on which one to use:
+The same source through a bundler, for comparison. esbuild built these; double-meh has no bundler of its own and takes no position on which one to use. For the settings, see [esbuild bundles](Cookbook%3A-esbuild-bundles):
 
 | Form                 | Requests | Raw    | gzip   | brotli |
 | -------------------- | -------- | ------ | ------ | ------ |
@@ -188,6 +188,7 @@ For a public application on a slow network, bundling is usually still the answer
 ## See also
 
 - [Getting started](Getting-started) — the ordinary install-and-import path.
+- [esbuild bundles](Cookbook%3A-esbuild-bundles) — the same package through a bundler: settings, module lists, and sizes.
 - [Service Worker integration](sw) — `double-meh/sw.js`, which a no-build page imports through the same prefix.
 - [Caching](Cookbook%3A-caching) — what the cache service does once attached.
 - [Storage backends](storage) — the ladder behind that extra on-demand module.

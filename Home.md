@@ -89,6 +89,7 @@ Practical recipes — start with [Basics](Cookbook%3A-basics), then
 [retries](Cookbook%3A-retries), [mocking](Cookbook%3A-mocking),
 [streaming pipelines](Cookbook%3A-streaming-pipelines),
 [conditional writes](Cookbook%3A-conditional-writes), [multiple APIs](Cookbook%3A-multiple-apis),
-[adapting endpoints](Cookbook%3A-adapting-endpoints), and
-[code-forward snippets](Cookbook%3A-code-forward-snippets), and
-[no-build browser pages](Cookbook%3A-no-build-browser-pages).
+[adapting endpoints](Cookbook%3A-adapting-endpoints),
+[code-forward snippets](Cookbook%3A-code-forward-snippets),
+[no-build browser pages](Cookbook%3A-no-build-browser-pages), and
+[esbuild bundles](Cookbook%3A-esbuild-bundles).

@@ -26,6 +26,10 @@ const {io} = require('double-meh');
 const {default: io} = await import('double-meh');
 ```
 
+In a browser, bundle it or serve the source directly. For each, see
+[esbuild bundles](Cookbook%3A-esbuild-bundles) and
+[no-build browser pages](Cookbook%3A-no-build-browser-pages).
+
 ## Your first request
 
 The default export `io` is everything. Bare verbs return the **parsed body**:
