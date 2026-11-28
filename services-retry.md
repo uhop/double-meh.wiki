@@ -9,7 +9,7 @@ const data = await io.get('https://example.com/r', null, {retry: 3});
 // a 5xx / 429 / network error is retried up to 3 times, then the last result stands
 ```
 
-Retries are off unless the request passes `retry`: `true` for the default budget (`io.retry.retries`, 2), a number for that many retries, or a config object (see below). What counts as a failure is a network error, any `5xx`, or `429`.
+Retries are off unless the request passes `retry`: `true` for the default budget (`io.retry.retries`, 2), a number for that many retries, or a config object (see below). What counts as a failure is a network error, any `5xx`, `429`, or, with `attemptTimeout`, an attempt still waiting for its response past the limit.
 
 ## The `retry` option
 
@@ -21,6 +21,7 @@ Retries are off unless the request passes `retry`: `true` for the default budget
   - `force` — `true` overrides the verb-safety gate below.
   - `nextDelay(delay, attempt, options)` — per-request delay policy (default `io.retry.nextDelay`).
   - `continueRetries(response, attempt, options)` — a predicate deciding whether to keep going after a response.
+  - `attemptTimeout` — milliseconds each attempt may wait for its response before it is aborted and retried (default `io.retry.attemptTimeout`, `0`, which is off). See [Limit each attempt](#limit-each-attempt).
 
 ```js
 await io.get('https://example.com/r', null, {retry: {retries: 3, initDelay: 200}});
@@ -61,6 +62,24 @@ const job = await io.get('https://example.com/job/7', null, {
 });
 ```
 
+## Limit each attempt
+
+A stalled attempt holds the retry loop until the request's `timeout` ends the whole call, after one attempt. To retry it, give each attempt a limit in milliseconds with `attemptTimeout`:
+
+```js
+const data = await io.get('https://example.com/r', null, {
+  timeout: 30_000,
+  retry: {retries: 2, attemptTimeout: 8_000}
+});
+// an attempt still waiting after 8 s is aborted and retried; the call ends at 30 s
+```
+
+Each attempt runs on a signal of its own, your signal and the attempt's combined with `AbortSignal.any`, so the transport aborts the attempt's `fetch` when the limit passes. A stalled attempt counts as a retryable failure, as a network error does: it uses the `retries` budget, and in polling mode (`retries: 0`) it ends the call. The `'retry'` event reports it with `response: null` and a `TimedOut` as `error`. When every attempt stalls, the call throws `TimedOut` with the earlier attempts on its cause chain (see [What the failure carries](#what-the-failure-carries)).
+
+The limit covers the wait for the response. Once an attempt answers, its limit is off, so a slow body runs to its end. The `timeout` option still caps the whole call, including the waits between attempts, so size the two together: a retry after a full-length stall needs a call `timeout` longer than two attempt limits.
+
+The limit is off by default. Set `io.retry.attemptTimeout` to apply one to every retried request, including `retry: true`. It applies only where retry applies: a bare `POST`, `retry: false`, or a request without `retry` runs without one.
+
 ## Retried DELETE 404 becomes 204
 
 If a `DELETE` succeeds on the server but its response is lost and a **retry** then returns `404`, the resource is already gone — so a `404` on any attempt after the first is rewritten to `204 No Content`.
@@ -85,7 +104,7 @@ Each retry attempt emits a `'retry'` event with `{attempt, response, error}` —
 
 ## Attaching
 
-The main entry attaches the retry service for you. `io.retry.detach()` removes it; `io.retry.attach()` reinstalls it. Both maintain `io.retry.isActive` and return `io`. Instance-wide defaults live on `io.retry`: `{retries: 2, initDelay: 100, maxDelay: 30000, nextDelay}`.
+The main entry attaches the retry service for you. `io.retry.detach()` removes it; `io.retry.attach()` reinstalls it. Both maintain `io.retry.isActive` and return `io`. Instance-wide defaults live on `io.retry`: `{retries: 2, initDelay: 100, maxDelay: 30000, nextDelay, attemptTimeout: 0}`.
 
 ```js
 io.retry.detach();

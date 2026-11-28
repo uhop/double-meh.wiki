@@ -1,10 +1,10 @@
 # Cookbook: Retries
 
-The retry service re-issues failed requests with exponential backoff — but only when it is **safe** to do so. It is attached by default and off until a request asks for retries. A retryable failure is a network error, a `5xx`, or a `429`.
+The retry service re-issues failed requests with exponential backoff — but only when it is **safe** to do so. It is attached by default and off until a request asks for retries. A retryable failure is a network error, a `5xx`, a `429`, or, with `attemptTimeout`, an attempt still waiting for its response past the limit.
 
 ## Turn retries on
 
-Set the `retry` option: `true` uses the configured default (`io.retry.retries`, 2), a number caps the extra attempts, and an object unlocks the full shape `{retries, initDelay, force, nextDelay, continueRetries}`.
+Set the `retry` option: `true` uses the configured default (`io.retry.retries`, 2), a number caps the extra attempts, and an object unlocks the full shape `{retries, initDelay, force, nextDelay, continueRetries, attemptTimeout}`.
 
 ```js
 import io from 'double-meh';
@@ -82,6 +82,23 @@ io.retry.nextDelay = (delay, attempt) => Math.min(delay * 2, 10000) + Math.rando
 ```
 
 Note: an aborted request is never retried — an abort (yours or a `timeout`) always surfaces immediately. A request whose body is a `ReadableStream` is never retried either — the stream cannot be replayed.
+
+## Retry a stalled request
+
+A stalled request ends at its `timeout` after one attempt. To retry the stall inside the same call, add `attemptTimeout`:
+
+```js
+// an attempt still waiting after 5 s is aborted and retried; the call ends at 12 s
+await io.get('https://api.example.com/slow', null, {
+  timeout: 12_000,
+  retry: {retries: 2, attemptTimeout: 5_000}
+});
+
+// or once, for every retried request
+io.retry.attemptTimeout = 5_000;
+```
+
+Pick the attempt limit above the slowest answer you accept, then make the call's `timeout` long enough for one more attempt after a full-length stall. The limit ends when the response arrives, so the body can take as long as it needs. For details, see [Retry](services-retry#limit-each-attempt).
 
 ## See also
 

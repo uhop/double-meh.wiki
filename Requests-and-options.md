@@ -118,7 +118,7 @@ apply to other verbs.
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cache` | `false` opts out; `{ttl}` overrides `io.cache.defaultTtl` (5 min). GET-only, never for `stream: true` or `bust` requests — see [cache](services-cache).                                                                                                   |
 | `track` | `false` opts out of dedup; `'wait'` registers interest without firing — a later real request resolves it (throws a `TypeError` on a non-GET). GET-only — `track: true` on a non-GET does nothing; streams are never tracked. See [track](services-track). |
-| `retry` | `true` (defaults) / a number (max retries) / `{retries, initDelay, force, nextDelay, continueRetries}` — see [retry](services-retry).                                                                                                                     |
+| `retry` | `true` (defaults) / a number (max retries) / `{retries, initDelay, force, nextDelay, continueRetries, attemptTimeout}` — see [retry](services-retry).                                                                                                     |
 | `mock`  | `false` opts a request out of mocking — see [mock](services-mock).                                                                                                                                                                                        |
 
 ```js
@@ -128,12 +128,12 @@ const live = await io.get(url, null, {cache: false, track: false}); // bypass bo
 
 ## Transport & fetch
 
-| Option      | Meaning                                                                                                                                                                                                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `signal`    | an `AbortSignal` to cancel the request. Aborts surface as the platform `AbortError` — never wrapped, never retried.                                                                                                                                                    |
-| `timeout`   | milliseconds; on expiry the request rejects with `TimedOut` (composed with your `signal` via `AbortSignal.any`). See [Response envelope](envelope).                                                                                                                    |
-| `transport` | name of a registered transport (default: `fetch`).                                                                                                                                                                                                                     |
-| `fetch`     | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](transports-fetch). |
+| Option      | Meaning                                                                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signal`    | an `AbortSignal` to cancel the request. Aborts surface as the platform `AbortError` — never wrapped, never retried.                                                                                                                                                                   |
+| `timeout`   | milliseconds; on expiry the request rejects with `TimedOut` (composed with your `signal` via `AbortSignal.any`). It caps the whole call, retries included; for a limit on each attempt, see [`attemptTimeout`](services-retry#limit-each-attempt). See [Response envelope](envelope). |
+| `transport` | name of a registered transport (default: `fetch`).                                                                                                                                                                                                                                    |
+| `fetch`     | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](transports-fetch).                |
 
 ```js
 const controller = new AbortController();
