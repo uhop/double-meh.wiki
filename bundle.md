@@ -1,6 +1,6 @@
 # Bundle transport
 
-Batches eligible GETs into **one** `PUT` to a bundler endpoint and transparently unbundles the combined response — each request keeps its own promise, cache entry, ETag/304 revalidation, and error. The win is **compression locality** (many small responses share one compression window; measured ~40–48% fewer bytes on bursts of small JSON) plus cross-origin aggregation no HTTP/2 connection can do. Off by default: bundling needs a server counterpart, which [double-meh-bundler](https://github.com/uhop/double-meh-bundler) provides (`npm i double-meh-bundler`).
+Batches eligible GETs, and `QUERY`s with their bodies, into **one** `PUT` to a bundler endpoint and transparently unbundles the combined response — each request keeps its own promise, cache entry, ETag/304 revalidation, and error. The win is **compression locality** (many small responses share one compression window; measured ~40–48% fewer bytes on bursts of small JSON) plus cross-origin aggregation no HTTP/2 connection can do. Off by default: bundling needs a server counterpart, which [double-meh-bundler](https://github.com/uhop/double-meh-bundler) provides (`npm i double-meh-bundler`).
 
 ```js
 import io from 'double-meh';
@@ -125,14 +125,42 @@ says nothing.
 Note what this does **not** change: parts are fields in a JSON document, never requests on the
 wire, so no intermediary ever sees a part's verb. Bundling is therefore a way to get
 `QUERY`-shaped reads answered today without any proxy or cache having to understand `QUERY` —
-the query never leaves the payload. Parts are GET-only for now; carrying a body per part is a
-change to [the wire format](#the-wire-format-v1), which the bundler has to agree to.
+the query never leaves the payload.
+
+## QUERY parts
+
+A `QUERY` joins a bundle as a part with its body, and the bundler sends it upstream as a `QUERY`:
+
+```js
+const [results, me] = await Promise.all([
+  io.query('/api/products/search', {category: 'audio', limit: 20}, {bundle: true}),
+  io.get('/api/me', null, {bundle: true})
+]);
+```
+
+The body rides the way a response part's does. JSON rides inline when it reserializes to the same
+text, so the bundler sends the bytes this request would have sent; other JSON, and a JSON string,
+ride as their text. Text rides as a string, and bytes as base64 with `"encoding": "base64"`. A
+`Blob`, stream, or `FormData` body can't be read when the parts are built, so that request goes on
+its own.
+
+A bundler serves `QUERY` parts only when its deployer opts in (double-meh-bundler's
+`methods: ['GET', 'QUERY']`). One that doesn't answers the part with a synthetic 405. The client
+then sends that request on its own and, for the instance's lifetime, sends later `QUERY`s to that
+bundler's URL directly instead of offering them. An upstream's own 405 is a real answer and reaches
+the caller as `BadStatus`.
+
+A plain `io.bundle.theDefault = true` still covers GETs only, so a `QUERY` joins when its own
+`bundle` option says so, or when a `theDefault` function returns true for it. A part's answer is
+keyed by its URL, which identifies a GET, so the client keeps a `QUERY` part's answer out of the
+shared tier (`writeThrough`). An answer that arrives after its caller aborted is dropped, and no
+later request is served from it.
 
 ## What is (and isn't) bundled
 
-GET only; streaming (`io.stream`, records, SSE) and `bust` requests never bundle; a custom `transport` opts out. Identical in-flight GETs collapse into a single part (track-key dedup), and cache hits never enter a window at all — only true misses ride the bundle. Per-request `bundle: false` exempts a request (the bundle's own PUT uses it internally).
+GET, and `QUERY` as described in [QUERY parts](#query-parts); streaming (`io.stream`, records, SSE) and `bust` requests never bundle; a custom `transport` opts out. Identical in-flight GETs collapse into a single part (track-key dedup), and cache hits never enter a window at all — only true misses ride the bundle. Per-request `bundle: false` exempts a request (the bundle's own PUT uses it internally).
 
-Everything composes: auth inspectors enrich the bundle PUT like any request, `io.inFlight`/events count _logical_ requests, a failed PUT rejects every waiter with a `FailedIO` (cause attached), a bundler-side per-part failure (`synthetic: true`) becomes that caller's `FailedIO`, and a genuine upstream 4xx/5xx part throws the usual `BadStatus` with the parsed body.
+Everything composes: auth inspectors enrich the bundle PUT like any request, `io.inFlight`/events count _logical_ requests, a failed PUT rejects every waiter with a `FailedIO` (cause attached), a bundler-side per-part failure (`synthetic: true`) becomes that caller's `FailedIO` (except a synthetic 405 on a `QUERY` part, which sends the request on its own), and a genuine upstream 4xx/5xx part throws the usual `BadStatus` with the parsed body.
 
 ## Streaming
 
@@ -159,7 +187,7 @@ This inspector handles the buffered form only, and matches the content type by *
 
 ## The wire format (v1)
 
-Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json` (or `…+jsonl` when streamed — a `{"v":1}` header line then one part per line, same part shape, so `v` stays 1 and the content type is the discriminator); envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler); auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record. [double-meh-bundler](https://github.com/uhop/double-meh-bundler) is the server implementation — a web-standard fetch handler with Node and Koa adapters, buffered or streamed — and the `bundle` route of the test-server fixtures plugin is the minimal in-repo reference.
+Request `application/vnd.double-meh.bundle-request+json`, response `application/vnd.double-meh.bundle+json` (or `…+jsonl` when streamed — a `{"v":1}` header line then one part per line, same part shape, so `v` stays 1 and the content type is the discriminator); envelopes `{v: 1, parts: [...]}` correlated by client-assigned `id`, parts echoing their `url`. Conditional headers ride per part (so 304 revalidation works through the bundler), and a `QUERY` part carries its `body` and `content-type`; auth and cookies stay on the outer request for the bundler to propagate. The exhaustive spec, with the server-side obligations (`isUrlAcceptable` allow-list, header handling, synthetic failures), lives in the design record. [double-meh-bundler](https://github.com/uhop/double-meh-bundler) is the server implementation — a web-standard fetch handler with Node and Koa adapters, buffered or streamed — and the `bundle` route of the test-server fixtures plugin is the minimal in-repo reference.
 
 ## See also
 
