@@ -5,6 +5,102 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.3.0 — 2026-11-28
+
+**The cache persists by default.** The default storage is now `autoStorage(defaultCandidates)`: in
+a browser, IndexedDB, then the Cache API, then `sessionStorage`, then memory; memory everywhere else.
+The browser rungs are gated on `window`, because Node 26 exposes a process-global `sessionStorage`
+and Deno exposes `caches`. The ladder probes when the first cached request arrives. The choice is reported
+on `io.cache.backend` and by a `cache-backend` event, and `onPick` sees it too. The store is
+origin-scoped under the name `double-meh`, so it survives a navigation and `io.create()` instances
+share it. To change the order, pass your own list to `autoStorage`. `io.cache.watch(promise)` lets
+`io.cache.idle()` cover an adoption whose write hasn't started yet, a gap the old synchronous
+default had hidden.
+
+**Upgrading: this is a behavior change.** Up to 1.2.0, a page reload started with an empty cache. In
+a browser, cached responses now outlive the page, and every `io` instance on the origin reads the
+same store. An application that caches per-user data should clear the cache when the user signs out
+or switches accounts, or the next user of that browser can be served the last one's responses. For
+the steps, see
+[Cookbook: caching § Clear on a change of identity](Cookbook%3A-caching#clear-on-a-change-of-identity).
+To keep the old behavior, set `io.cache.storage = memoryStorage()` (from
+`double-meh/storage/memory.js`) before the first request. Two of our own tests assumed the memory
+default and were corrected to the new behavior, which is why this is called out here. The CLI side
+is unchanged: memory stays the default outside a browser.
+
+**Three new backends, a byte cap, and quota handling.** `indexedDbStorage`, `webStorage` (over
+`sessionStorage` by default, or any `store`, with `name` as a key prefix), and `opfsStorage` join
+memory, the file system, SQLite, and the Cache API. `memoryStorage({maxBytes})` caps memory and
+evicts the least recently used entries. A full store raises `io.CacheFull`, with `key`, a `reason`
+of `'too-large'`, `'quota'`, or `'error'`, and the backend's error on `cause`. A write the cache
+makes on its own doesn't fail the request: it evicts the entries nearest to expiry, retries, and
+reports a `cache-skip` event. An explicit `io.cache.save()` rejects instead. `maxEntryBytes`
+(default `Infinity`) refuses an oversized entry before any write.
+
+**The cache takes freshness from the server, when the server knows it.** A positive `max-age` or a
+future `Expires` sets the entry's life; an explicit `cache: {ttl}` still wins, and
+`io.cache.defaultTtl` fills in last. `fromHeaders` (default true) turns that off per call or per
+pattern. `no-cache`, `must-revalidate`, and `max-age=0` are ignored, since they say the server
+doesn't know. `no-store` sends the entry to `io.cache.volatile`, a memory tier beside the durable
+store, so it speeds the page up and dies with it. `cache: {vary: false}` overrides `Vary`, including
+`Vary: *`, for an application that handles variance itself.
+
+**`io.query` sends RFC 10008 `QUERY` reads.** A `QUERY` is safe and idempotent, so it's tracked and
+cached like a GET, with a key that folds in the body: a hash of stable data, or the `variant` you
+give. A body with no stable form (a stream, a `Blob`, `FormData`) opts out of both. There's no
+automatic substitution of `POST`. `io.getByIds.overflow: 'query'` sends an id list too long for the
+URL as a cacheable `QUERY` instead of a `POST`. `safeMethods`, `bodyKeyOf`, and `normalizeTarget`
+in `double-meh/key.js` are the shared rules, and `requestKey` gained the body component.
+
+**`QUERY` parts in bundles.** A `QUERY` joins a bundle as a part with its body, encoded as a response
+part's is. A bundler serves such parts only when its deployer opts in (double-meh-bundler's
+`methods: ['GET', 'QUERY']`). One that doesn't answers a synthetic 405, and the client sends that
+request on its own and stops offering `QUERY` to that bundler. A boolean `io.bundle.theDefault`
+still covers GETs only. A `QUERY` part's answer isn't stored under its URL, which names a GET.
+
+**Bundler selection and the envelope verb.** `io.bundle.method` sets the verb the bundle request
+uses (default `PUT`), globally or per registered bundler. A registered bundler can select by
+`host`, compared as a parsed host name, because a string prefix of `https://api.example.com` also
+matches `https://api.example.com.evil.test`. `retryIndividually` (off by default) sends each request
+on its own when a bundler rejects the whole envelope.
+
+**`io.job` follows a long-running server job.** It POSTs the job, polls the status URL its 202
+names at the pace the server asks for (`Retry-After` first, then the job's `poll` block or
+`io.job.schedule`), and resolves with the results. `io.job.wait` follows a job submitted earlier.
+`deadline` counts from the submit, defaults to `Infinity`, and aborts the request in flight when it
+passes. A failed or cancelled job rejects with an `IOError` whose `envelope` is the last status.
+`io.job.adapter` reads other servers' shapes. Checked live against apodictum's jobs API.
+
+**A time limit per retry attempt.** `retry: {attemptTimeout}`, or `io.retry.attemptTimeout`, ends an
+attempt that stalls and retries it, so one hung connection no longer spends the whole call's
+`timeout`. Every stalled attempt is a `TimedOut`, and the earlier attempts ride on the final error's
+cause as an `AggregateError`.
+
+**Hand-overs.** `io.track.fly` now holds the key it reserves, so a later call waits for the
+adoption instead of making its own request. An explicit hand-over is honored for any verb, while
+automatic dedup stays GET-only. A `Request` or a `URL` is a first-class target. A hand-over the cache
+won't keep, such as a `POST` that lands before the application loads, is held in memory for its
+first taker for up to `io.track.retainMs` (60 s).
+
+**`decode: 'response'`, and a crash on cached empty statuses.** `decode: 'response'` resolves with
+the `Response` itself, at every status, `204` and `HEAD` included. A cacheable GET answering `204` or
+`205` used to throw on the way back from the cache, because a stored empty body is still a body to
+the `Response` constructor. The null-body status table (`nullBodyStatus` in `double-meh/envelope.js`)
+now serves all four places that rebuild a response.
+
+**Documentation.** New cookbook pages cover pages with no build step and esbuild bundles, the
+latter with a test that runs the real bundler on every test run. "Cookbook: adapting endpoints"
+gained a recipe for a job API that takes a `PUT` or its own payload shape.
+
+**Internal.** Every dependency is at its latest release, with Playwright 1.65.1 and tape-six 1.18.1.
+The browser benchmark pages load nano-bench from `node_modules` again, and they now clear every
+backend after a run. Three test-isolation defects were fixed:
+
+- One test emptied the shared response inspectors, which broke the bundle tests under the in-process
+  runner. The suite-hygiene test now refuses that.
+- Two write-through tests waited on a Cache API write by counting ticks, which load could outrun.
+- Shared state between files leaked under the parallel runner.
+
 ## 1.2.0 — 2026-08-08
 
 **Streamed bodies over the `sw` transport.** A request through `{transport: 'sw'}` used to come back

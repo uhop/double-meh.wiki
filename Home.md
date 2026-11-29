@@ -32,7 +32,7 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 - **One envelope contract** — returned by `io.full.*` and carried by a thrown `BadStatus`
   (`error.status`, `error.data`).
 - **Composable services** — [cache](services-cache) and [track](services-track) (dedup + prefetch),
-  both on by default for GETs, [retry](services-retry) (verb-aware), [mock](services-mock) — in a
+  both on by default for GETs and QUERYs, [retry](services-retry) (verb-aware), [mock](services-mock) — in a
   priority onion.
 - **Web-native streaming** — `io.stream.get` for streamed responses and the `io.stream.put/post/patch`
   request/response [duplexes](Concepts%3A-streaming) that drop straight into a `stream-chain`
