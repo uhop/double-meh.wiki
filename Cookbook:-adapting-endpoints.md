@@ -114,9 +114,67 @@ cache of transformed bodies would keep serving the old shape until eviction. Tra
 the cache, and re-running one on each delivery costs a field reshuffle — nothing next to the request
 it saved. Only worry about it if a response inspector does something genuinely expensive.
 
+## Adapt a job API
+
+[`io.job`](helpers#iojoburl-data-options) submits a job with `POST`, and its default adapter reads
+`status` and `results_url`. Some servers take the submit as a `PUT`, name the payload's fields
+differently, or report a job's state their own way. The same two hooks adapt them, because the
+submit, every status poll, and the results read all go through the pipeline.
+
+Rewrite the submit with a request inspector whose match names exactly the submit endpoint:
+
+```js
+io.inspect.request(request => {
+  const {requests} = JSON.parse(String(request.body));
+  return {...request, method: 'PUT', body: JSON.stringify({tasks: requests})};
+}, /^https:\/\/vendor\.example\.com\/tasks(\?|$)/);
+```
+
+A string match is a prefix, so `'https://vendor.example.com/tasks'` would also catch the status URL
+`/tasks/t1` and the results under it, and turn every poll into a `PUT`. Anchor a `RegExp` at the end
+of the path, as above, or compare the path in a predicate:
+`url => new URL(url).pathname === '/tasks'`.
+
+Then map the server's status and results, in place, into the shape the default adapter reads:
+
+```js
+io.inspect.response(envelope => {
+  const body = envelope.data;
+  if (body?.state) {
+    const status = {RUNNING: 'running', FINISHED: 'done', FAILED: 'failed'}[body.state];
+    envelope.data = {status: status ?? body.state, results_url: body.output_href};
+  } else if (Array.isArray(body?.items)) {
+    envelope.data = {answers: body.items};
+  }
+}, 'https://vendor.example.com/');
+
+const results = await io.job(
+  'https://vendor.example.com/tasks',
+  {requests},
+  {retry: true, idempotencyKey: true}
+);
+```
+
+To keep the mapping local to the job calls, replace the adapter's `state` and `result` functions
+through `options.job` instead. For more information, see [helpers](helpers#another-servers-shape).
+
+Two limits apply:
+
+- **A status URL that is the submit URL.** Some APIs poll the same URL that took the submit. There a
+  URL can't tell the submit from a poll, so the request inspector also checks
+  `request.method === 'POST'` and leaves any other request as it is.
+- **The retry service still sees a `POST`.** An inspector changes the request after the services
+  have read the options. So a failed `PUT` submit is retried only by the rule for a `POST`: you pass
+  `retry`, as for any request, and `idempotencyKey`, which also sends an `Idempotency-Key` header.
+
+The other route is to submit with `io.full.put` and pass the response's `location` to
+`io.job.wait`. The retry service then sees the `PUT`, but `wait` hasn't seen the submit's answer: it
+polls at once, ignores the submit's `Retry-After` and `poll` block, and counts its deadline from
+the call.
+
 ## See also
 
 - [Cookbook: multiple APIs](Cookbook%3A-multiple-apis) — scoped configuration and isolated instances
 - [Concepts: pluggable envelopes](Concepts%3A-pluggable-envelopes) — the encode/decode seams
-- [helpers](helpers) — `io.paginate` and the envelope it walks
+- [helpers](helpers) — `io.paginate` and the envelope it walks, and `io.job`
 - [Requests & options](Requests-and-options) — the option surface an adapter shapes

@@ -137,7 +137,7 @@ The steps:
 4. Reads each answer. A job that is done resolves, and a failed or cancelled one throws.
 5. Reads the result of a job that is done: the body's `results_url`, read with `cache: false` because a read made while the job ran may have cached a partial result there, else the result the monitor redirected to, else a `result` field, else the body itself.
 
-The submit is retried only when you pass `idempotencyKey`, by the [retry service's](services-retry) usual rule, so a retry can't queue a second job. Polls and the results read carry your `headers`, `signal`, `timeout`, `transport`, `fetch`, `retry`, `mock`, `track`, `bundle`, and `meta`. Options that shape the submit (`query`, `ifMatch`, `idempotencyKey`, `as`, and the others) stay on the submit.
+The submit is retried only when you pass both `retry` and `idempotencyKey`: the [retry service](services-retry) retries a `POST` only when it carries a key, so a retry can't queue a second job. Polls and the results read carry your `headers`, `signal`, `timeout`, `transport`, `fetch`, `retry`, `mock`, `track`, `bundle`, and `meta`. Options that shape the submit (`query`, `ifMatch`, `idempotencyKey`, `as`, and the others) stay on the submit.
 
 ### How a job ends
 
@@ -194,6 +194,8 @@ const output = await io.job('/builds', spec, {
   }
 });
 ```
+
+The adapter only reads answers, so the submit is always a `POST` of `data`. To send it as a `PUT`, or in another payload shape, rewrite it with a request inspector. For more information, see [Cookbook: adapting endpoints](Cookbook%3A-adapting-endpoints#adapt-a-job-api).
 
 ## See also
 
