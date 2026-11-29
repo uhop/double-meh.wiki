@@ -155,6 +155,10 @@ const results = await io.job(
 );
 ```
 
+Retrying is opt-in for every request, so the call passes `retry`. It also passes `idempotencyKey`,
+because the retry service retries a `POST` only when it carries a key, and the submit is a `POST`
+as far as the service knows. With either option missing, a failed submit rejects the call.
+
 To keep the mapping local to the job calls, replace the adapter's `state` and `result` functions
 through `options.job` instead. For more information, see [helpers](helpers#another-servers-shape).
 
@@ -164,8 +168,9 @@ Two limits apply:
   URL can't tell the submit from a poll, so the request inspector also checks
   `request.method === 'POST'` and leaves any other request as it is.
 - **The retry service still sees a `POST`.** An inspector changes the request after the services
-  have read the options. So a failed `PUT` submit is retried only by the rule for a `POST`: you pass
-  `retry`, as for any request, and `idempotencyKey`, which also sends an `Idempotency-Key` header.
+  have read the options. So a `PUT` submit, safe to repeat on its own, still needs the
+  `idempotencyKey` a `POST` does before it is retried, and the key also sends an `Idempotency-Key`
+  header.
 
 The other route is to submit with `io.full.put` and pass the response's `location` to
 `io.job.wait`. The retry service then sees the `PUT`, but `wait` hasn't seen the submit's answer: it
