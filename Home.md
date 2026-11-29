@@ -74,7 +74,7 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 
 - [fetch transport](transports-fetch) — the default wire
 - [keys & URLs](key) — canonical request identity
-- [helpers](helpers) — `update`, `paginate`, `getByIds`
+- [helpers](helpers) — `update`, `paginate`, `getByIds`, `job`
 - [records](records) — JSONL / `json-seq` iteration
 - [sse](sse) — the reconnecting SSE client
 - [storage backends](storage) — memory, fs, sqlite, Cache API

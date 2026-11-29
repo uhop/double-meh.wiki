@@ -1,6 +1,6 @@
 # Helpers
 
-Higher-level glue built on the core verbs: `io.update` turns a read-modify-write into a safe conditional `PUT` with automatic conflict retry, `io.paginate` iterates a paged collection row by row, and `io.getByIds` batch-reads a set of ids in one request.
+Higher-level glue built on the core verbs: `io.update` turns a read-modify-write into a safe conditional `PUT` with automatic conflict retry, `io.paginate` iterates a paged collection row by row, `io.getByIds` batch-reads a set of ids in one request, and `io.job` follows a long-running server job to its results.
 
 ```js
 import io from 'double-meh';
@@ -18,6 +18,9 @@ for await (const product of io.paginate('/products', {category: 'audio'})) {
 
 // one request for a hand-picked set of ids
 const selection = await io.getByIds('/products/by-ids', ['ap-31', 'ap-77']);
+
+// submit a job, wait for it at the server's pace, and get its results
+const report = await io.job('/jobs', {requests}, {idempotencyKey: true});
 ```
 
 ## io.update(target, fn, options?)
@@ -118,9 +121,84 @@ applies to any intermediary between you and the API.
 
 Other request options compose — `fields`/`expand` lowering and `query` params stay on the URL in both forms. The response passes through as-is (conventionally the length-preserving `{data: [...]}` envelope, in the caller's order).
 
+## io.job(url, data?, options?)
+
+A client for the async request-reply pattern. A server that takes a long job answers `202 Accepted` and names a status monitor. `io.job` polls the monitor at the pace the server asks for, and resolves with the job's results:
+
+```js
+const results = await io.job('/jobs', {requests}, {idempotencyKey: true});
+```
+
+The steps:
+
+1. `POST`s `data` to `url`. A success other than `202` means the server finished at once, and its data is the answer.
+2. Finds the monitor: the `Location` header, else the body's `status_url`. Relative URLs resolve against the response. A `202` that names neither throws `FailedIO`.
+3. Waits, then `GET`s the monitor with `cache: false`, since a cached "running" never changes. Polls take `retry: true` unless you pass `retry`, because a poll is safe to repeat.
+4. Reads each answer. A job that is done resolves, and a failed or cancelled one throws.
+5. Reads the result of a job that is done: the body's `results_url`, read with `cache: false` because a read made while the job ran may have cached a partial result there, else the result the monitor redirected to, else a `result` field, else the body itself.
+
+The submit is retried only when you pass `idempotencyKey`, by the [retry service's](services-retry) usual rule, so a retry can't queue a second job. Polls and the results read carry your `headers`, `signal`, `timeout`, `transport`, `fetch`, `retry`, `mock`, `track`, `bundle`, and `meta`. Options that shape the submit (`query`, `ifMatch`, `idempotencyKey`, `as`, and the others) stay on the submit.
+
+### How a job ends
+
+The monitor's answer decides:
+
+- **Done** — the answer was redirected (the monitor answered `303 See Other`, and `fetch` followed it), or the body's `status` (or `job.status`) is `done`, `succeeded`, or `completed`.
+- **Failed** — the status is `failed`. The call throws an `IOError` whose `envelope` is the last status.
+- **Cancelled** — the status is `cancelled` or `canceled`, and the call throws in the same way. A server that keeps a cancelled job's partial results readable still serves them at its results URL.
+- **Pending** — any other status value, so a server can add intermediate states. A body without a status field is pending on a `202`, and done otherwise.
+
+Status values match in any case.
+
+### Pacing
+
+A `Retry-After` on the last answer sets the next wait. Without one, the schedule does: it starts at `initial`, multiplies by `factor` per wait up to `max`, and moves each wait by a random amount up to `jitter`, either way. A `poll` block in the submit's body (`{initial_ms, factor, max_ms, jitter_ms}`) sets the schedule for that job. Otherwise `io.job.schedule` does, which defaults to `{initial: 500, factor: 1.5, max: 30000, jitter: 250}`. No wait is longer than `max`, `Retry-After` included.
+
+### The deadline, and aborting
+
+`deadline` caps the whole job in ms, counted from the submit. At the deadline the request in flight, or the wait, is aborted, and the call throws `TimedOut`. It defaults to `io.job.deadline`, which is `Infinity`. A value past the timer range (2^31 - 1 ms) is no limit either. A deadline that isn't a positive number throws `RangeError` before anything is sent.
+
+```js
+const results = await io.job('/jobs', {requests}, {deadline: 10 * 60 * 1000});
+```
+
+Your `signal` stops the polling the same way, and the call throws its abort reason. Neither one cancels the job on the server, which keeps running.
+
+### Progress, and a job submitted earlier
+
+`onStatus(env)` is called with each status envelope, the last one included:
+
+```js
+await io.job('/jobs', {requests}, {onStatus: env => showProgress(env.data.job.done)});
+```
+
+`io.job.wait(monitor, options?)` follows a job submitted earlier, by its monitor URL. Its first poll goes out at once, and its deadline counts from the call.
+
+### Another server's shape
+
+`io.job.adapter` holds the four functions that read the wire, and the defaults speak the shapes listed in the earlier sections:
+
+- `monitor(env)` returns the monitor URL from the `202`.
+- `pacing(env, attempt, submitted)` returns the ms to wait before the next poll.
+- `state(env)` returns `'pending'`, `'done'`, `'failed'`, or `'cancelled'`.
+- `result(env)` returns `{url}` to read or `{data}` to resolve with.
+
+Replace a function for one call through `options.job`, or for the instance on `io.job.adapter`:
+
+```js
+const output = await io.job('/builds', spec, {
+  job: {
+    monitor: env => env.data.watch,
+    state: env => (env.data.phase === 'ready' ? 'done' : 'pending'),
+    result: env => ({data: env.data.output})
+  }
+});
+```
+
 ## See also
 
 - [Core API](Core-API)
 - [Envelope](envelope)
 - [Cache](services-cache)
+- [Retry](services-retry) — polling that re-sends the same request
 - [Events](events)

@@ -61,6 +61,8 @@ const report = await io.get('https://api.example.com/reports/42', null, {
 });
 ```
 
+To follow a job whose `202` names a status URL of its own, and read its results at the end, use [`io.job`](helpers#iojoburl-data-options).
+
 ## A retried DELETE that 404s is a success
 
 If a DELETE is retried and a later attempt returns `404`, the resource is already gone — the service reports `204 No Content` rather than surfacing the 404.

@@ -62,6 +62,8 @@ const job = await io.get('https://example.com/job/7', null, {
 });
 ```
 
+Polling re-sends the same request. For a job whose `202` names a status URL of its own, use [`io.job`](helpers#iojoburl-data-options), which follows the monitor, paces itself by `Retry-After`, and reads the results.
+
 ## Limit each attempt
 
 A stalled attempt holds the retry loop until the request's `timeout` ends the whole call, after one attempt. To retry it, give each attempt a limit in milliseconds with `attemptTimeout`:
