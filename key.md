@@ -49,6 +49,26 @@ key order are two identities; pass the same shape on both sides of a hand-over. 
 serialization is not stable — a stream, a `Blob`, `FormData` — contributes nothing, so such a
 request is neither deduped nor cached, rather than sharing a key that ignores its body.
 
+The media type is part of the query too (RFC 10008 §2.7), so a `Content-Type` you name, in
+`headers` or through `as`, enters the hash. The type a body is sent with anyway adds nothing: JSON
+for an object or an array, none for a string or `URLSearchParams`, which `fetch` types itself. An
+untyped key is therefore unchanged, and so is one that names `application/json` for an object:
+
+```js
+io.makeKey({method: 'QUERY', url: 'https://api.example.com/x', data: {q: 'a'}});
+// 'QUERY https://api.example.com/x body=1hq304j'
+io.makeKey({
+  method: 'QUERY',
+  url: 'https://api.example.com/x',
+  data: {q: 'a'},
+  headers: {'Content-Type': 'application/x-filter+json'}
+});
+// 'QUERY https://api.example.com/x body=gc1lg3'
+```
+
+The type is compared as written: `as: 'text'` and a `text/plain` header are two identities, so name
+the type the same way on both sides of a hand-over.
+
 Unsafe verbs keep a body-free key. Nothing shares a `POST` on its own, so the body would change
 an identity only a hand-over consults.
 

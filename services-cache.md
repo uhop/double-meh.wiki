@@ -13,8 +13,8 @@ const b = await io.get('https://example.com/users/42');
 ## What is cacheable
 
 `GET` and `QUERY`: the safe, idempotent reads, which are the only ones where sharing one stored
-response is sound. A `QUERY` is keyed by its body as well as its URL, so two sets of criteria are
-two entries; one whose body cannot be hashed — a stream, a `Blob`, `FormData` — is not cached
+response is sound. A `QUERY` is keyed by its body and the `Content-Type` you name as well as its
+URL, so two sets of criteria, or one under two types, are two entries; one whose body cannot be hashed — a stream, a `Blob`, `FormData` — is not cached
 at all unless it states a [`variant`](key#saying-the-identity-yourself). `POST`, `PUT`, `PATCH`,
 and `DELETE` are never cached, whatever options they carry.
 
