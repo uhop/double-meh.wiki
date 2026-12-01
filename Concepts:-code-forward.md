@@ -13,8 +13,8 @@ may carry the answer forward by itself.
 What an I/O library adds is adoption. For the application's own call to resolve from a request the
 section already fired, whatever owns that call has to know the request happened. `double-meh` is
 built for this. It watches one global, `globalThis.__doubleMeh`, takes whatever the section left
-there, and runs it through the same pipeline an ordinary call uses, with the response as its first
-answer. The call site keeps its ordinary form, and the answer is already waiting when it runs.
+there, and hands it to the same pipeline an ordinary call uses, where it answers in place of the
+network. The call site keeps its ordinary form, and the answer is already waiting when it runs.
 
 ## Where the script goes
 
@@ -245,9 +245,9 @@ what you will deliver. For how long a reservation stays useful, see
 
 Loading `double-meh` drains the queues in one pass: `setup` callbacks run first and receive `io`,
 then each `inFlight` key is registered on [track](services-track), then each `arrived`
-`[target, response]` pair is adopted: it runs through the pipeline as an ordinary request does,
-with the response as its first answer, so `track` shares it, the [cache](services-cache) keeps it,
-and every inspector and service sees it. A setup callback that returns a promise is awaited before
+`[target, response]` pair is adopted: it answers in place of the network and the
+[cache](services-cache), so `track` shares it, the cache keeps it, and the inspectors and every
+service above the cache see it. A setup callback that returns a promise is awaited before
 anything is adopted, so a cache backend imported there is in place when the hand-over lands. The
 drain ends by firing the `ready` event.
 
