@@ -201,7 +201,7 @@ that throws one of those gets the ladder for free.
 
 ## Pre-populating with `save`
 
-`io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so an adopted GET is durable past its in-flight window and later reads hit without a network call.
+`io.cache.save(target, response, ttl?)` stores a response directly. `io.adopt` uses it under the hood, so a successful adopted GET is durable past its in-flight window and later reads hit without a network call. A failed answer is not stored.
 
 The adopted envelope resolves **without waiting for the storage write** — a slow persistent backend never delays adopters. When ordering matters (a test asserting the very next GET hits the cache), `io.cache.idle()` awaits all outstanding writes, including a hand-over whose save has not begun: `io.adopt` registers its whole chain through `io.cache.watch`, so an adoption cannot land after a `clear()` that followed an `idle()`.
 

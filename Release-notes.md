@@ -5,6 +5,37 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.3.1 — 2026-11-30
+
+**`io.adopt` runs the whole pipeline.** Up to 1.3.0, an adopted response was settled by decode and
+the response inspectors alone. The request inspectors, the services, and the events didn't see it,
+so a service that reacts to a status, such as signing in on a 401 or waiting out a 429, missed
+every answer a page's head script handed over. The handed-over response now answers in place of
+the cache, every service under it (priority 50 and below: retry, bundle, and mock), and the
+transport. The request inspectors, the `'request'`, `'success'`, and `'failure'` events, a service
+attached above the cache, decode, and the response inspectors see it as an ordinary call's answer.
+A service that sends again goes down the whole chain to the network. `io.inFlight` counts an
+adopted request, and a source that rejects arrives as `FailedIO` with its error on `cause`. A
+successful GET is still saved to the cache in the background, off the answer's path, and a failed
+answer is no longer stored. Found while moving vault-storage's UI onto `double-meh`. For more
+information, see [track § Relationship to `io.adopt`](services-track#relationship-to-ioadopt).
+
+**A `QUERY`'s `Content-Type` is part of its identity.** RFC 10008 §2.7 says the cache key for a
+`QUERY` incorporates the request content and its related metadata, and the media type is part of
+what a query asks. Up to 1.3.0, two `QUERY` calls with one body and two types shared one request
+and one cache entry. The type you name, in `headers` or through `as`, now enters the body hash,
+unless it is the type the body is sent with anyway: JSON for an object or an array, none for a
+string or `URLSearchParams`. Every key 1.3.0 stored for an untyped `QUERY` stays valid. The type is
+compared as written, so a code-forward target for a typed `QUERY` repeats the type the
+application's call names. Found by `double-meh-bundler`'s `QUERY` conformance probe. For more
+information, see [Request keys § The body dimension](key#the-body-dimension).
+
+**Internal.** `io.adopt` reaches the pipeline through a private route, so `io.run` keeps its single
+argument. A test's bundling predicate compares URL origins instead of a string prefix, which closes
+a CodeQL `js/incomplete-url-substring-sanitization` alert in test code. The body serializer in
+`src/key.js` lost a final guard that always passed, found by an apodict gate run. Nine tests
+were added, and no existing assertion changed.
+
 ## 1.3.0 — 2026-11-28
 
 **The cache persists by default.** The default storage is now `autoStorage(defaultCandidates)`: in

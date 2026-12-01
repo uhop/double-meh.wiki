@@ -58,7 +58,7 @@ io.adopt(
 const me = await io.get('https://api.example.com/me'); // resolves from the adopted response
 ```
 
-Since the cache is on by default for GETs, `adopt` also stores the response in `io.cache`, so plain `io.get` calls keep resolving from the adopted body even after the in-flight entry is gone — until the TTL expires or the entry is evicted.
+Since the cache is on by default for GETs, `adopt` also stores a successful response in `io.cache`, so plain `io.get` calls keep resolving from the adopted body even after the in-flight entry is gone — until the TTL expires or the entry is evicted.
 
 ## See also
 
