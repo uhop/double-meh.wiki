@@ -5,6 +5,31 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.3.2 — 2026-12-01
+
+**A forced `decode` keeps a refusal's message.** Up to 1.3.1, a named `decode` mode read an error
+answer the way it read a success. A `blob` download that the server refused threw a `BadStatus`
+whose `data` was a `Blob` and whose `problem` was `undefined`, so the caller lost the server's
+reason. A named mode (`'json'`, `'text'`, `'blob'`, `'arrayBuffer'`, or `'formData'`) now
+decodes a successful answer only. An error answer, thrown as `BadStatus` or kept with
+`ignoreBadStatus`, decodes by its `Content-Type`, as it does with no `decode`, so `data` and
+`problem` carry the server's reason. `'response'` and a function decoder see every status as before.
+Found while moving vault-storage's downloads onto `double-meh`. For more information, see
+[Requests & options](Requests-and-options) and [Response envelope](envelope).
+
+**Upgrading: this is a breaking change for code that reads a forced decode's error body.** One of
+our own tests asserted the old behavior and was rewritten to the new one. An error answer's `data`
+now follows its `Content-Type`, whatever mode the call forced. Forced `'blob'`, `'arrayBuffer'`, or
+`'text'` on a JSON refusal yields the parsed object where it yielded raw bytes or a string. Forced
+`'json'` on a refusal labeled `text/plain` yields the raw string where it yielded the parsed object,
+and `problem` still parses it. To read an error body another way, pass a function decoder, which
+sees `response.ok` itself, or `decode: 'response'`.
+
+**Wiki.**
+[Concepts: code-forward § Optional by design](Concepts%3A-code-forward#optional-by-design) now
+says which calls take a hand-over: a read that the default decode serves. A call that passes
+`decode` sends its own request unless the cache has already saved the hand-over's answer.
+
 ## 1.3.1 — 2026-11-30
 
 **`io.adopt` runs the whole pipeline.** Up to 1.3.0, an adopted response was settled by decode and
