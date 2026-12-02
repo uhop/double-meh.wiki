@@ -15,7 +15,7 @@ whole point of the library is to make that setup cheap so calls stay trivial.
 6. **Services onion** — each attached service (by priority) may short-circuit (cache hit, mock) or
    pass through, wrapping the transport.
 7. **Transport** — `fetch` by default ([fetch transport](transports-fetch)).
-8. **Decode** — parse the body by content-type (or as forced by the `decode` option), or hand back
+8. **Decode** — parse the body by content-type (or, for a success, as forced by the `decode` option), or hand back
    the raw stream for `{stream: true}`.
 9. **Envelope** — build the [response envelope](envelope); run matching **response
    inspectors** (`io.inspect.response(fn, match?)`); throw `BadStatus` on a non-2xx (unless
