@@ -151,6 +151,15 @@ application correct first, then look at what holds the page. If one request gate
 paint, hand that one over. If three do, hand over three. Everything else loads the way it already
 does.
 
+Hand over a read whose answer the default decode serves. The hand-over decodes by its
+`Content-Type`: JSON arrives parsed, any other type arrives as text, and a type that a
+`registerMime` processor claims arrives as the processor's output. So a server that types its
+answers reliably can hand over any payload. For more information, see
+[Pluggable envelopes](Concepts%3A-pluggable-envelopes). A call that passes `decode` skips the
+hand-over and sends its own request. Only the cache can spare that request, once it has saved the
+hand-over's answer. Leave such a call out of the section: skipping it changes only when its data
+arrives.
+
 ## What has to cooperate
 
 **The platform alone**, for most of the section's work. Marking the root element,
