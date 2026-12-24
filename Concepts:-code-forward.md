@@ -492,7 +492,9 @@ same key goes to the network unless the cache kept the value. For more informati
 [How long a hand-over lasts](#how-long-a-hand-over-lasts).
 
 A mismatch is never an error. The promise is not found, the request runs again, and the page still
-works; the only symptom is the second call you were trying to avoid.
+works; the only symptom is the second call you were trying to avoid. To find a mismatch in a test,
+read [`io.track.untaken()`](services-track#find-a-hand-over-that-no-call-took), which lists the
+hand-overs that no call took.
 
 ## How long a hand-over lasts
 
@@ -520,8 +522,10 @@ Three rules bound the hold:
   on the same key goes to the network.
 - **Only when nobody was waiting.** If a caller was already waiting when the response arrived, it
   is delivered and nothing is held.
-- **`io.track.retainMs`, 60 seconds by default.** An older hold is discarded at the next lookup,
-  so a prefetch cannot answer a call made minutes later. Set it to `0` to turn holding off.
+- **`io.track.retainMs`, 60 seconds by default.** The time runs from the moment the response lands.
+  An older hold is discarded at the next lookup, so a prefetch cannot answer a call made minutes
+  later. Set it to `0` to turn holding off. A response still on its way has no limit: a call joins
+  it however long it takes.
 
 Holding is not caching, and the separation is deliberate. It writes nothing to storage,
 revalidates nothing, and ends with the page: one response kept in memory for the reader it was

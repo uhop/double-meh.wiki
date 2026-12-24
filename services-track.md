@@ -71,6 +71,9 @@ These expose the in-flight registry directly:
   A key reserved this way and never adopted leaves its waiters pending.
 - `io.track.flyByKey(key)` — same, addressed by a raw key from `io.makeKey`.
 - `io.track.isFlying(target)` — the deferred if the key is currently in flight, else `undefined`.
+- `io.track.isFlyingByKey(key)` — same, addressed by a raw key.
+- `io.track.untaken()` — the keys of the hand-overs that no call has taken; see
+  [Find a hand-over that no call took](#find-a-hand-over-that-no-call-took).
 
 ```js
 io.track.fly('https://example.com/soon'); // register interest by target
@@ -84,13 +87,37 @@ if (pending) await pending.promise;
 
 **A target can be a `Request`, a `URL`, a string, or an options object.** A `Request` contributes only its method, URL and `Accept` header, so `io.adopt(request, fetch(request))` cannot disagree with itself about the verb; the rest of a `Request` (`cache`, `mode`, `credentials`) is fetch's business and never reaches the key.
 
-**A hand-over the cache will not keep is held for a late caller.** A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded after `io.track.retainMs` (60000 by default, `0` to disable). Holding writes nothing to storage and does not survive a navigation.
+**A hand-over the cache will not keep is held for a late caller.** A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded `io.track.retainMs` after it landed (60000 by default, `0` to disable). The window doesn't limit the response itself: a call joins a hand-over still on its way however long it takes. A second hand-over of the key replaces an answer still held. Holding writes nothing to storage and does not survive a navigation.
 
 **Reserved keys are honored whatever the verb.** The GET-only rule in `optIn` governs _inferred_ sharing, where collapsing two `POST` calls the library happened to see together would be wrong. A key reserved by `fly` or adopted by `adopt` is an explicit claim about one request, so a later `io.post` / `io.put` / `io.query` on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent `POST` calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a `POST` one is only delivered.
 
 ```js
 io.adopt('https://example.com/me', json({from: 'prelude'}));
 const data = await io.get('https://example.com/me'); // no network — uses the adopted response
+```
+
+## Find a hand-over that no call took
+
+A hand-over helps only when a later call has the same [key](key). When the two differ, for example in the query string, the page still works, but it sends the request twice. `io.track.untaken()` returns the keys of the hand-overs that no call has taken, so a test of the page can find the difference:
+
+```js
+io.adopt('https://example.com/me?full=1', fetch('https://example.com/me?full=1'));
+await io.get('https://example.com/me'); // sends its own request
+
+io.track.untaken(); // ['GET https://example.com/me?full=1']
+```
+
+The list covers what `io.adopt` was given and what `io.track.fly` reserved, on its way or landed, whether the cache or memory keeps the answer. A key leaves the list in one of two ways:
+
+- A call takes the hand-over. A call that streams, sets `decode`, or passes `track: false` takes none.
+- `io.track.retainMs` passes after the response landed, or after `fly` when no response came. Read the list within that time.
+
+The [bundle](bundle) service hands over each part that no request asked for, so those parts are listed too.
+
+To check a page from a browser test, read the list once the page has loaded:
+
+```js
+const keys = await page.evaluate(() => window.__doubleMeh.use(io => io.track.untaken()));
 ```
 
 ## Attaching

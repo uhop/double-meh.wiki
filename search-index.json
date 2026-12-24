@@ -124,7 +124,7 @@
       "title": "code‐forward",
       "heading": "What a hand-over is keyed by",
       "anchor": "what-a-hand-over-is-keyed-by",
-      "text": "A hand-over works with any verb. The section can POST a search, PUT a bundle request, or send a QUERY, and the application's matching call resolves from it. That is what makes the request half worth a script at all: a link relation can only ever start a GET. In practice those are nearly always reads. A non-GET in the section is usually a read that will not fit a GET: a bundle request carrying a list of URLs, a search whose criteria are too large for a query string, a QUERY against a server that speaks it. The verb is a transport detail and the operation is a fetch. The mechanism takes no view on this. It keys on the verb, holds what you handed it, and delivers it to the matching call, which keeps it usable for whatever a server actually requires. The verb is a declaration, not a guarantee, and that cuts both ways: plenty of running systems write on a GET, a page-load beacon being the usual one. So the question to ask of anything in the section is what it does, not which verb it uses, because the section runs before the application has decided anything. A call with an effect is performed on every page load, whether or not the application ever asks for its result. Such a call usually wants no hand-over at all, and the answer is to leave it out of the protocol. The section is an ordinary script: fetch the beacon and push nothing onto the queues. Only what you register becomes a hand-over, so a call nobody will ask for later simply stays a fetch. What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because collapsing two POST calls the library happened to see together would be wrong. Reserving a key with inFlight, or adopting one with arrived, is a claim about one exact request, so the library honors it whatever the verb. An unreserved POST behaves as it always has: two concurrent ones are two requests. A target is keyed by the method, the canonical URL with its query, and a non-default Accept. A safe verb that carries a body — QUERY — adds a hash of that body and of a Content-Type it names, so a target repeats the type the application's call names. Any verb can state the body component itself with variant, which is how two hand-overs to one URL stay apart. For more information, see Request keys. The target declares the verb; the fetch call performs it. They are two separate statements and nothing checks that they agree. A string target is shorthand for {url: target}, which means GET, so anything else has to be spelled out: const body = JSON.stringify({q: 'invoices'}); // wrong: keyed as GET /api/search, so the application's io.post computes a different key (dm.arrived ||= []).push(['/api/search', fetch('/api/search', {method: 'POST', body})]); // right: the target says POST as well (dm.arrived ||= []).push([ {method: 'POST', url: '/api/search'}, fetch('/api/search', {method: 'POST', body}) ]); The first form raises nothing; the key simply does not match. Or hand over the Request itself, and the two cannot disagree: const request = new Request('/api/search', {method: 'POST', body}); (dm.arrived ||= []).push([request, fetch(request)]); A Request target contributes its method, its URL, and its Accept header. Nothing else about it reaches the key: its own cache, mode, and credentials are instructions to fetch, not to double-meh. A PUT dashboard read with query parameters, a pinned format, and a custom header, inside the code-forward : const dm = (window.doubleMeh ||= {}); const qs = new URLSearchParams({view: 'summary', range: '30d'}); qs.append('tags', 'billing'); qs.append('tags', 'ops'); const url = '/api/dashboard?' + qs; (dm.arrived ||= []).push([ {method: 'PUT', url: url}, fetch(url, { method: 'PUT', headers: { Accept: 'application/json', // pin the format: a server may otherwise answer XML 'Content-Type': 'application/json', 'X-Tenant': 'acme' // credentials ride the cookie, so there is nothing to read here }, body: JSON.stringify({layout: 'compact'}) }) ]); The application's own call, in its own module, is adopted whether it repeats the built URL or describes the request structurally. Both produce the same key: const board = await io.put( {url: '/api/dashboard', query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}}, {layout: 'compact'} ); What does and does not affect identity: The method does. Hand over the same verb the early fetch used. A GET hand-over is not consumed by a PUT to the same URL, and the reverse holds too. Query parameters do, and their order does not — the key sorts the query, so the structural query bag and a hand-built string agree. The fragment is dropped. Ordinary headers do not. X-Tenant, Authorization, anything else is free, and they need not appear on the target at all. The body does not. Identity is the request's address, so the hand-over has to agree on the verb and the URL and nothing else. With a GET there is rarely a body to disagree about. With a POST this is the thing to watch: two different payloads to one URL share a key, so reserve a key only for the call the application is going to make. Accept does, unless it is the default. Pinning the format explicitly is good practice, because a server that can answer XML will, given the chance. Accept: application/json is free here: it folds to the base key, so sending it and omitting it are one identity. That is why the preceding example sets the header and the target says nothing about it. A different media type is a different identity, and then the target has to say so, or the application's call computes another key and goes to the network again: (dm.arrived ||= []).push([ {method: 'PUT', url: url, accept: 'application/vnd.api+json'}, fetch(url, { method: 'PUT', headers: {Accept: 'application/vnd.api+json', 'Content-Type': 'application/json'}, body: JSON.stringify({layout: 'compact'}) }) ]); On the target, accept: '…' as an option and an Accept header are equivalent. Both reach the key. A hand-over is consumed once. The entry is removed as it resolves, so a second call on the same key goes to the network unless the cache kept the value. For more information, see How long a hand-over lasts. A mismatch is never an error. The promise is not found, the request runs again, and the page still works; the only symptom is the second call you were trying to avoid."
+      "text": "A hand-over works with any verb. The section can POST a search, PUT a bundle request, or send a QUERY, and the application's matching call resolves from it. That is what makes the request half worth a script at all: a link relation can only ever start a GET. In practice those are nearly always reads. A non-GET in the section is usually a read that will not fit a GET: a bundle request carrying a list of URLs, a search whose criteria are too large for a query string, a QUERY against a server that speaks it. The verb is a transport detail and the operation is a fetch. The mechanism takes no view on this. It keys on the verb, holds what you handed it, and delivers it to the matching call, which keeps it usable for whatever a server actually requires. The verb is a declaration, not a guarantee, and that cuts both ways: plenty of running systems write on a GET, a page-load beacon being the usual one. So the question to ask of anything in the section is what it does, not which verb it uses, because the section runs before the application has decided anything. A call with an effect is performed on every page load, whether or not the application ever asks for its result. Such a call usually wants no hand-over at all, and the answer is to leave it out of the protocol. The section is an ordinary script: fetch the beacon and push nothing onto the queues. Only what you register becomes a hand-over, so a call nobody will ask for later simply stays a fetch. What carries it is that the key is stated, never inferred. Automatic dedup stays GET-only, because collapsing two POST calls the library happened to see together would be wrong. Reserving a key with inFlight, or adopting one with arrived, is a claim about one exact request, so the library honors it whatever the verb. An unreserved POST behaves as it always has: two concurrent ones are two requests. A target is keyed by the method, the canonical URL with its query, and a non-default Accept. A safe verb that carries a body — QUERY — adds a hash of that body and of a Content-Type it names, so a target repeats the type the application's call names. Any verb can state the body component itself with variant, which is how two hand-overs to one URL stay apart. For more information, see Request keys. The target declares the verb; the fetch call performs it. They are two separate statements and nothing checks that they agree. A string target is shorthand for {url: target}, which means GET, so anything else has to be spelled out: const body = JSON.stringify({q: 'invoices'}); // wrong: keyed as GET /api/search, so the application's io.post computes a different key (dm.arrived ||= []).push(['/api/search', fetch('/api/search', {method: 'POST', body})]); // right: the target says POST as well (dm.arrived ||= []).push([ {method: 'POST', url: '/api/search'}, fetch('/api/search', {method: 'POST', body}) ]); The first form raises nothing; the key simply does not match. Or hand over the Request itself, and the two cannot disagree: const request = new Request('/api/search', {method: 'POST', body}); (dm.arrived ||= []).push([request, fetch(request)]); A Request target contributes its method, its URL, and its Accept header. Nothing else about it reaches the key: its own cache, mode, and credentials are instructions to fetch, not to double-meh. A PUT dashboard read with query parameters, a pinned format, and a custom header, inside the code-forward : const dm = (window.doubleMeh ||= {}); const qs = new URLSearchParams({view: 'summary', range: '30d'}); qs.append('tags', 'billing'); qs.append('tags', 'ops'); const url = '/api/dashboard?' + qs; (dm.arrived ||= []).push([ {method: 'PUT', url: url}, fetch(url, { method: 'PUT', headers: { Accept: 'application/json', // pin the format: a server may otherwise answer XML 'Content-Type': 'application/json', 'X-Tenant': 'acme' // credentials ride the cookie, so there is nothing to read here }, body: JSON.stringify({layout: 'compact'}) }) ]); The application's own call, in its own module, is adopted whether it repeats the built URL or describes the request structurally. Both produce the same key: const board = await io.put( {url: '/api/dashboard', query: {view: 'summary', range: '30d', tags: ['billing', 'ops']}}, {layout: 'compact'} ); What does and does not affect identity: The method does. Hand over the same verb the early fetch used. A GET hand-over is not consumed by a PUT to the same URL, and the reverse holds too. Query parameters do, and their order does not — the key sorts the query, so the structural query bag and a hand-built string agree. The fragment is dropped. Ordinary headers do not. X-Tenant, Authorization, anything else is free, and they need not appear on the target at all. The body does not. Identity is the request's address, so the hand-over has to agree on the verb and the URL and nothing else. With a GET there is rarely a body to disagree about. With a POST this is the thing to watch: two different payloads to one URL share a key, so reserve a key only for the call the application is going to make. Accept does, unless it is the default. Pinning the format explicitly is good practice, because a server that can answer XML will, given the chance. Accept: application/json is free here: it folds to the base key, so sending it and omitting it are one identity. That is why the preceding example sets the header and the target says nothing about it. A different media type is a different identity, and then the target has to say so, or the application's call computes another key and goes to the network again: (dm.arrived ||= []).push([ {method: 'PUT', url: url, accept: 'application/vnd.api+json'}, fetch(url, { method: 'PUT', headers: {Accept: 'application/vnd.api+json', 'Content-Type': 'application/json'}, body: JSON.stringify({layout: 'compact'}) }) ]); On the target, accept: '…' as an option and an Accept header are equivalent. Both reach the key. A hand-over is consumed once. The entry is removed as it resolves, so a second call on the same key goes to the network unless the cache kept the value. For more information, see How long a hand-over lasts. A mismatch is never an error. The promise is not found, the request runs again, and the page still works; the only symptom is the second call you were trying to avoid. To find a mismatch in a test, read io.track.untaken(), which lists the hand-overs that no call took."
     },
     {
       "id": 15,
@@ -132,7 +132,7 @@
       "title": "code‐forward",
       "heading": "How long a hand-over lasts",
       "anchor": "how-long-a-hand-over-lasts",
-      "text": "A hand-over is an entry in the in-flight table. What keeps its value available after the response settles differs by verb, and that difference is what decides how each one is used. The rule is one line: whatever the cache will not keep is held in memory instead. A GET is written to the cache on the way through. The cache is its durable copy, so the entry clears at settlement and the application's call is served from storage whenever it runs. Nothing is held, because a second store in front of the cache would shadow the cache's own expiry. A non-GET is never cached, by HTTP and by io.cache.optIn, so the entry is held instead. When the response lands with nobody waiting for it, double-meh keeps it until a caller comes for it. That is what lets a POST fired from the section survive the application's entire startup, which is the case the section exists for. A GET the cache will not take — io.cache detached, or a call it declines — is held the same way. The cache is the better home when it is there, and the hold covers for it when it is not, so a hand-over is not lost because a page turned caching off. Three rules bound the hold: One taker. The first matching call takes the value and the entry is released. A second call on the same key goes to the network. Only when nobody was waiting. If a caller was already waiting when the response arrived, it is delivered and nothing is held. io.track.retainMs, 60 seconds by default. An older hold is discarded at the next lookup, so a prefetch cannot answer a call made minutes later. Set it to 0 to turn holding off. Holding is not caching, and the separation is deliberate. It writes nothing to storage, revalidates nothing, and ends with the page: one response kept in memory for the reader it was fetched for. A hold is keyed, not payload-aware. The first matching call takes the held value whatever body it was going to send, and the window is retainMs wide rather than the length of one fetch. Reserve a key only for the call the application is going to make. This reaches nothing else: calls on a key nobody handed over are never shared, so ordinary overlapping POST or PUT requests to one URL stay independent requests with independent responses."
+      "text": "A hand-over is an entry in the in-flight table. What keeps its value available after the response settles differs by verb, and that difference is what decides how each one is used. The rule is one line: whatever the cache will not keep is held in memory instead. A GET is written to the cache on the way through. The cache is its durable copy, so the entry clears at settlement and the application's call is served from storage whenever it runs. Nothing is held, because a second store in front of the cache would shadow the cache's own expiry. A non-GET is never cached, by HTTP and by io.cache.optIn, so the entry is held instead. When the response lands with nobody waiting for it, double-meh keeps it until a caller comes for it. That is what lets a POST fired from the section survive the application's entire startup, which is the case the section exists for. A GET the cache will not take — io.cache detached, or a call it declines — is held the same way. The cache is the better home when it is there, and the hold covers for it when it is not, so a hand-over is not lost because a page turned caching off. Three rules bound the hold: One taker. The first matching call takes the value and the entry is released. A second call on the same key goes to the network. Only when nobody was waiting. If a caller was already waiting when the response arrived, it is delivered and nothing is held. io.track.retainMs, 60 seconds by default. The time runs from the moment the response lands. An older hold is discarded at the next lookup, so a prefetch cannot answer a call made minutes later. Set it to 0 to turn holding off. A response still on its way has no limit: a call joins it however long it takes. Holding is not caching, and the separation is deliberate. It writes nothing to storage, revalidates nothing, and ends with the page: one response kept in memory for the reader it was fetched for. A hold is keyed, not payload-aware. The first matching call takes the held value whatever body it was going to send, and the window is retainMs wide rather than the length of one fetch. Reserve a key only for the call the application is going to make. This reaches nothing else: calls on a key nobody handed over are never shared, so ordinary overlapping POST or PUT requests to one URL stay independent requests with independent responses."
     },
     {
       "id": 16,
@@ -2484,7 +2484,7 @@
       "title": "Track",
       "heading": "fly, flyByKey, isFlying",
       "anchor": "fly-flybykey-isflying",
-      "text": "These expose the in-flight registry directly: io.track.fly(target) — get (creating if needed) the deferred for a target, and mark the key as flying so no request of its own fires for it. Use it when the request is already under way somewhere else and its response will arrive by another route; io.adopt is what delivers it. A key reserved this way and never adopted leaves its waiters pending. io.track.flyByKey(key) — same, addressed by a raw key from io.makeKey. io.track.isFlying(target) — the deferred if the key is currently in flight, else undefined. io.track.fly('https://example.com/soon'); // register interest by target const pending = io.track.isFlying('https://example.com/soon'); if (pending) await pending.promise;"
+      "text": "These expose the in-flight registry directly: io.track.fly(target) — get (creating if needed) the deferred for a target, and mark the key as flying so no request of its own fires for it. Use it when the request is already under way somewhere else and its response will arrive by another route; io.adopt is what delivers it. A key reserved this way and never adopted leaves its waiters pending. io.track.flyByKey(key) — same, addressed by a raw key from io.makeKey. io.track.isFlying(target) — the deferred if the key is currently in flight, else undefined. io.track.isFlyingByKey(key) — same, addressed by a raw key. io.track.untaken() — the keys of the hand-overs that no call has taken; see Find a hand-over that no call took. io.track.fly('https://example.com/soon'); // register interest by target const pending = io.track.isFlying('https://example.com/soon'); if (pending) await pending.promise;"
     },
     {
       "id": 310,
@@ -2492,10 +2492,18 @@
       "title": "Track",
       "heading": "Relationship to io.adopt",
       "anchor": "relationship-to-ioadopt",
-      "text": "io.adopt(target, source) fulfills a key from an externally issued response (a Promise or Response) instead of the network — it marks the key flying so a later real request does not also fire, and resolves all waiters through the pipeline. The response answers in place of the cache, every service under it (priority 50 and below: retry, bundle, mock), and the transport, as heya-io's hand-over did at its track. The request inspectors, the events, a service attached above the cache, decode, and the response inspectors see it as an ordinary call's answer, and a service above that sends again goes down the whole chain. A successful GET is saved to the cache in the background (when the cache is active and the request is cacheable). This is the basis of the code-forward handoff: a page can pre-register in-flight keys via fly and later feed their responses via adopt, so client hydration reuses server-issued data. A target can be a Request, a URL, a string, or an options object. A Request contributes only its method, URL and Accept header, so io.adopt(request, fetch(request)) cannot disagree with itself about the verb; the rest of a Request (cache, mode, credentials) is fetch's business and never reaches the key. A hand-over the cache will not keep is held for a late caller. A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded after io.track.retainMs (60000 by default, 0 to disable). Holding writes nothing to storage and does not survive a navigation. Reserved keys are honored whatever the verb. The GET-only rule in optIn governs inferred sharing, where collapsing two POST calls the library happened to see together would be wrong. A key reserved by fly or adopted by adopt is an explicit claim about one request, so a later io.post / io.put / io.query on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent POST calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a POST one is only delivered. io.adopt('https://example.com/me', json({from: 'prelude'})); const data = await io.get('https://example.com/me'); // no network — uses the adopted response"
+      "text": "io.adopt(target, source) fulfills a key from an externally issued response (a Promise or Response) instead of the network — it marks the key flying so a later real request does not also fire, and resolves all waiters through the pipeline. The response answers in place of the cache, every service under it (priority 50 and below: retry, bundle, mock), and the transport, as heya-io's hand-over did at its track. The request inspectors, the events, a service attached above the cache, decode, and the response inspectors see it as an ordinary call's answer, and a service above that sends again goes down the whole chain. A successful GET is saved to the cache in the background (when the cache is active and the request is cacheable). This is the basis of the code-forward handoff: a page can pre-register in-flight keys via fly and later feed their responses via adopt, so client hydration reuses server-issued data. A target can be a Request, a URL, a string, or an options object. A Request contributes only its method, URL and Accept header, so io.adopt(request, fetch(request)) cannot disagree with itself about the verb; the rest of a Request (cache, mode, credentials) is fetch's business and never reaches the key. A hand-over the cache will not keep is held for a late caller. A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded io.track.retainMs after it landed (60000 by default, 0 to disable). The window doesn't limit the response itself: a call joins a hand-over still on its way however long it takes. A second hand-over of the key replaces an answer still held. Holding writes nothing to storage and does not survive a navigation. Reserved keys are honored whatever the verb. The GET-only rule in optIn governs inferred sharing, where collapsing two POST calls the library happened to see together would be wrong. A key reserved by fly or adopted by adopt is an explicit claim about one request, so a later io.post / io.put / io.query on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent POST calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a POST one is only delivered. io.adopt('https://example.com/me', json({from: 'prelude'})); const data = await io.get('https://example.com/me'); // no network — uses the adopted response"
     },
     {
       "id": 311,
+      "page": "services-track",
+      "title": "Track",
+      "heading": "Find a hand-over that no call took",
+      "anchor": "find-a-hand-over-that-no-call-took",
+      "text": "A hand-over helps only when a later call has the same key. When the two differ, for example in the query string, the page still works, but it sends the request twice. io.track.untaken() returns the keys of the hand-overs that no call has taken, so a test of the page can find the difference: io.adopt('https://example.com/me?full=1', fetch('https://example.com/me?full=1')); await io.get('https://example.com/me'); // sends its own request io.track.untaken(); // ['GET https://example.com/me?full=1'] The list covers what io.adopt was given and what io.track.fly reserved, on its way or landed, whether the cache or memory keeps the answer. A key leaves the list in one of two ways: A call takes the hand-over. A call that streams, sets decode, or passes track: false takes none. io.track.retainMs passes after the response landed, or after fly when no response came. Read the list within that time. The bundle service hands over each part that no request asked for, so those parts are listed too. To check a page from a browser test, read the list once the page has loaded: const keys = await page.evaluate(() => window.doubleMeh.use(io => io.track.untaken()));"
+    },
+    {
+      "id": 312,
       "page": "services-track",
       "title": "Track",
       "heading": "Attaching",
@@ -2503,7 +2511,7 @@
       "text": "The main entry attaches tracking for you. io.track.attach() / io.track.detach() toggle io.track.active and return io. io.track.detach(); // disable dedup io.track.attach(); // re-enable"
     },
     {
-      "id": 312,
+      "id": 313,
       "page": "services-track",
       "title": "Track",
       "heading": "See also",
@@ -2511,7 +2519,7 @@
       "text": "Core API Cache Retry Mock Streaming"
     },
     {
-      "id": 313,
+      "id": 314,
       "page": "sse",
       "title": "SSE",
       "heading": "SSE",
@@ -2519,7 +2527,7 @@
       "text": "io.sse subscribes to Server-Sent Events as a lazy async iterable of parsed events, with the reconnect semantics of EventSource — but riding the double-meh pipeline, so it can send Authorization and custom headers, use POST, and re-run request inspectors on every reconnect (fresh tokens included). Native EventSource can do none of that. import io from 'double-meh'; for await (const event of io.sse('https://api.example.com/notifications')) { console.log(event.event, event.data, event.id); }"
     },
     {
-      "id": 314,
+      "id": 315,
       "page": "sse",
       "title": "SSE",
       "heading": "io.sse(url, data?, options?)",
@@ -2527,7 +2535,7 @@
       "text": "Returns an AsyncIterableIterator of {data, event, id}: data — the event payload; multiple data: lines are joined with \\n. Parse JSON payloads yourself (JSON.parse(event.data)). event — the event type; 'message' when the server didn't name one. id — the current last-event id (the stream position), or undefined. The parser implements the SSE wire format: data: / event: / id: / retry: fields, : comments (keep-alives) are skipped, and \\r\\n, \\n, \\r line endings all work. data is the query for a GET; pass {method: 'POST'} to stream events from a POST endpoint (the common shape for LLM APIs)."
     },
     {
-      "id": 315,
+      "id": 316,
       "page": "sse",
       "title": "SSE",
       "heading": "Reconnects",
@@ -2535,7 +2543,7 @@
       "text": "A dropped connection reconnects automatically, EventSource-style: The delay is io.sse.reconnectDelay (3000 ms) by default; a per-call number sets it ({reconnect: 500}), and the server's retry: hint overrides it. Per the spec, only an ASCII-digits value counts — anything else (an empty or malformed field) is ignored rather than coerced, and a value past setTimeout's 32-bit ceiling is clamped to it. Both routes otherwise collapse the delay to 0 and turn a reconnect into a storm. Each reconnect carries the Last-Event-ID header so the server can resume the stream. Seed a resume across process restarts with {lastEventId: savedId}. {reconnect: false} reads one connection and ends when the stream closes. A 204 response ends the subscription — the server's \"no more events\" signal. An abort (options.signal) stops immediately and never reconnects; breaking out of the loop cancels the stream and stops too."
     },
     {
-      "id": 316,
+      "id": 317,
       "page": "sse",
       "title": "SSE",
       "heading": "Errors",
@@ -2543,7 +2551,7 @@
       "text": "A non-2xx is fatal: the streamed error body is read and a BadStatus with the parsed data is thrown. A response whose content type isn't text/event-stream is fatal (FailedIO) — it usually means the endpoint isn't an SSE endpoint at all. A mid-stream network failure is not fatal — that's what the reconnect loop is for. const controller = new AbortController(); try { for await (const event of io.sse('https://api.example.com/feed', null, { signal: controller.signal, lastEventId: localStorage.getItem('feed-position') ?? undefined })) { handle(JSON.parse(event.data)); if (event.id) localStorage.setItem('feed-position', event.id); } } catch (error) { if (error.name !== 'AbortError') throw error; } The article-style push channel for cache invalidation is a natural consumer: subscribe with io.sse, call io.cache.remove(pattern) per event."
     },
     {
-      "id": 317,
+      "id": 318,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Storage backends",
@@ -2551,7 +2559,7 @@
       "text": "io.cache reads and writes entries through a swappable storage interface — get / set / delete / clear / keys, sync or async. The TTL, revalidation, and invalidation logic is backend-agnostic; the backend only stores bytes. Seven backends ship under double-meh/storage/: Backend Import Platform Persistence ----------- ----------------------------------- ---------------- ----------------------------------------------------- memory double-meh/storage/memory.js everywhere none — per instance; the default outside a browser filesystem double-meh/storage/fs.js Node, Bun, Deno survives runs; shared across processes SQLite double-meh/storage/sqlite.js Node ≥ 22.5, Bun survives runs; many small entries, concurrent writers Cache API double-meh/storage/cache-api.js browsers, Deno survives reloads IndexedDB double-meh/storage/indexed-db.js browsers survives reloads Web Storage double-meh/storage/web-storage.js browsers, Deno the tab, or the origin with localStorage OPFS double-meh/storage/opfs.js browsers survives reloads; large bodies The default is a ladder, not a single backend. In a browser io.cache.storage resolves, on first use, to the first of IndexedDB, the Cache API, and sessionStorage that survives a real write-read-list-delete, falling back to memory. Everywhere else it is memory. For what that implies, see The default ladder. Swap one in by assigning io.cache.storage: import io from 'double-meh'; import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'});"
     },
     {
-      "id": 318,
+      "id": 319,
       "page": "storage",
       "title": "Storage backends",
       "heading": "The default ladder",
@@ -2559,7 +2567,7 @@
       "text": "io.cache.storage starts as autoStorage(defaultCandidates). The order is settled by the 2026-09-19 browser benchmark: IndexedDB leads every question, the Cache API trails it by two to three times, and Web Storage flips with body size. OPFS is left out, having come last on all five — keys() over 200 entries cost 162 ms against IndexedDB's 955 µs, and sweep, remove, and eviction all route through keys(). import {defaultCandidates} from 'double-meh/storage/candidates.js'; // [indexedDb, cacheApi, sessionStorage, memory], each loaded on demand Four things follow from it. It is lazy and it reports its choice. Nothing is probed until the first cached request, so a page that never caches never opens a store. When the ladder settles it sets io.cache.backend to the rung's name and emits a cache-backend event carrying {backend, index, storage}. Read the property after the fact; listen for the event to catch it as it happens, registering the listener before the first cached request — a code-forward setup callback is early enough. An application that expects persistence and lands on memory instead has a cold cache and no other symptom, which is what these two exist to prevent. Each rung reads its API off window, which is the gate as well as the accessor. No CLI runtime defines window, and a worker has self instead, so window.indexedDB and its siblings are absent exactly where they should be. A bare typeof indexedDB check would not do it: Node exposes a process-global sessionStorage and Deno exposes caches, either of which would hand a CLI a store that every instance in the process shares. Outside a browser page the ladder is memory alone, a worker included; set io.cache.storage explicitly there. Every instance in a page shares the store. The rungs are origin-scoped and named double-meh, which is what lets the cache survive a navigation, and it means io.create() instances see each other's entries. Where two instances must not, give one its own name or its own backend. The list is a starting point, not a fixture. Pass your own order to autoStorage to change it; see Picking one at runtime."
     },
     {
-      "id": 319,
+      "id": 320,
       "page": "storage",
       "title": "Storage backends",
       "heading": "memory",
@@ -2567,7 +2575,7 @@
       "text": "A plain Map behind the interface, and the last rung of the default ladder. Zero setup, zero persistence — the right fit for a long-running service and intra-run dedup. import {memoryStorage} from 'double-meh/storage/memory.js'; io.cache.storage = memoryStorage(); // unbounded io.cache.storage = memoryStorage({maxBytes: 64 1024 1024}); // bounded, evicting as it fills It is unbounded by default, which is a leak wherever the process is long-lived — a CLI daemon, a page that never navigates, or the last rung of a ladder that quietly caught every request. Set maxBytes and it drops the least recently used entries to make room; a read counts as use, so a hot entry survives a cold one. An entry larger than the cap is refused with a QuotaExceededError, which the cache recognizes and reports rather than evicting the whole store for something that could never fit. storage.bytes reports the current total, counting bodies and not metadata. Eviction here is least-recently-used, unlike the cache's own quota ladder, which evicts nearest-to-expiry. The difference is what each one can see cheaply: a Map iterates in insertion order, so re-inserting on read makes LRU free, while a general backend has no access timestamp to sort by."
     },
     {
-      "id": 320,
+      "id": 321,
       "page": "storage",
       "title": "Storage backends",
       "heading": "filesystem",
@@ -2575,7 +2583,7 @@
       "text": "One file per entry in the OS cache directory — $XDGCACHEHOME / /.cache on Linux, /Library/Caches on macOS, %LOCALAPPDATA% on Windows — namespaced by name. Filenames are SHA-256 hashes of the cache key; each file is a JSON metadata line followed by the raw body bytes. Writes go to a temp file and are renamed into place, so concurrent processes never observe a torn entry. Corrupt or foreign files degrade to a cache miss. import {fsStorage} from 'double-meh/storage/fs.js'; io.cache.storage = fsStorage({name: 'my-app'}); // /my-app/ io.cache.storage = fsStorage({directory: '/tmp/scratch-cache'}); // explicit location Options: name (app namespace inside the OS cache dir, default 'double-meh') or directory (explicit path, overrides name). The resolved path is exposed as storage.directory."
     },
     {
-      "id": 321,
+      "id": 322,
       "page": "storage",
       "title": "Storage backends",
       "heading": "SQLite",
@@ -2583,7 +2591,7 @@
       "text": "An optional backend for heavy use: many small entries, concurrent writers, transactional atomicity. It is feature-detected — bun:sqlite on Bun, node:sqlite on Node (≥ 22.5) — and deliberately not supported on Deno, which ships no built-in driver: a dependency would leave the zero-dependency path. The factory is async because the driver import is. import {sqliteStorage} from 'double-meh/storage/sqlite.js'; io.cache.storage = await sqliteStorage({name: 'my-app'}); // /my-app/cache.sqlite io.cache.storage = await sqliteStorage({database: ':memory:'}); // explicit database Options: name (as above) or database (a file path or ':memory:'). The storage object adds close() and exposes the resolved path as storage.database."
     },
     {
-      "id": 322,
+      "id": 323,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Cache API",
@@ -2591,7 +2599,7 @@
       "text": "The browser backend: entries persist in caches.open(name) and survive reloads, so a returning user starts warm. Entry metadata rides as synthetic x-io- headers on the stored Response (stripped on read). Requires a secure context (HTTPS or localhost). import {cacheApiStorage} from 'double-meh/storage/cache-api.js'; io.cache.storage = cacheApiStorage({name: 'my-app'}); Deno also ships the Cache API, but without cache.keys() — keys, sweep, and prefix eviction need a browser there; exact get/set/remove work everywhere. Freshness on reload is a recipe, not built-in behavior: to let a full reload clear the app cache, call caches.delete('my-app') (optionally gated on a real reload via the Navigation Timing API), or scope it with prefix eviction."
     },
     {
-      "id": 323,
+      "id": 324,
       "page": "storage",
       "title": "Storage backends",
       "heading": "IndexedDB",
@@ -2599,7 +2607,7 @@
       "text": "The other browser backend, and the only one that stores an entry with no encoding at all. Structured clone carries the whole record as it stands: the ArrayBuffer body byte for byte, expiresAt as Infinity with no sentinel, the headers array, and a vary that distinguishes null from absent. The Cache API backend has to smuggle that metadata through synthetic x-io- headers on a stored Response; here there is nothing to smuggle. import {indexedDbStorage} from 'double-meh/storage/indexed-db.js'; io.cache.storage = indexedDbStorage({name: 'my-app'}); The database is the namespace, so clear() is scoped to it and two names never see each other. keys() is a single getAllKeys() rather than a walk over stored records. Options: name (the database name, default 'double-meh'). Quota is the origin's storage pool, shared with the Cache API, rather than Web Storage's few megabytes. Support is old everywhere that matters — Chrome 23, Firefox 10, Safari 8 — and it works in workers and service workers."
     },
     {
-      "id": 324,
+      "id": 325,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Web Storage",
@@ -2607,7 +2615,7 @@
       "text": "sessionStorage by default, localStorage when you pass it — the parity backend for apps coming from heya-io, and the one to choose when a cache should die with the tab. import {webStorage} from 'double-meh/storage/web-storage.js'; io.cache.storage = webStorage({name: 'my-app'}); // sessionStorage io.cache.storage = webStorage({store: localStorage, name: 'my-app'}); // outlives the tab It is also the only backend with no container of its own, so name becomes a key prefix (my-app: ). clear() and keys() filter on it and touch nothing else in the store — store.clear() would wipe the whole origin, the application's own auth token included, which is the one trap worth naming. Keys are snapshotted before removal, because removing during an index walk shifts every later index. Web Storage holds strings, so an entry is JSON with the body base64-encoded and expiresAt: Infinity written as null, the same sentinel the filesystem backend uses. Each record carries a version and an encoding tag, and anything that fails to parse, or announces a format this build does not know, degrades to a cache miss rather than an error. Two consequences worth planning for. Base64 costs about a third more than the raw bytes (1.33 characters per byte), and the quota is roughly 5 MB per origin, shared with everything else the page stores — so this is a small cache, and io.cache.maxEntryBytes is worth setting alongside it. Reads and writes are synchronous and block the main thread, so large bodies belong in the Cache API or IndexedDB instead. Base64 is the right encoding here, measured rather than assumed (2026-09-19). Quota is charged by character for any string whose code units are all U+00FF or below, on both engines tested: Chromium counts UTF-16 units throughout, while WebKit charges one unit per character until a code point above U+00FF widens its internal string, at which point the cost doubles. Both base64 and a raw latin1 binary string stay under that threshold, so the comparison is purely characters per byte — and a latin1 body, at 1.00, would beat base64's 1.33 by a third. It does not, because the entry is stored as one JSON document and JSON.stringify escapes every byte below 0x20 to six characters, which takes latin1 to 1.56 per byte. Storing the body under its own key, outside the JSON, would recover the 33%, at the cost of two keys per entry and a window where a write is half-applied."
     },
     {
-      "id": 325,
+      "id": 326,
       "page": "storage",
       "title": "Storage backends",
       "heading": "OPFS",
@@ -2615,7 +2623,7 @@
       "text": "The origin private file system: one file per entry in a private directory, framed exactly as the filesystem backend frames its own — a JSON metadata line, then the raw body bytes. It stores bytes, so nothing is encoded and expiresAt: Infinity uses the same null sentinel, and the quota is the origin's storage pool rather than Web Storage's few megabytes. That makes it the backend for large bodies. import {opfsStorage} from 'double-meh/storage/opfs.js'; io.cache.storage = opfsStorage({name: 'my-app'}); // a private directory of that name Writes stage into a swap file and apply on close(), so an interrupted write leaves the previous entry whole rather than a truncated one — the atomicity the filesystem backend hand-rolls with a temporary file and a rename. Filenames are SHA-256 hashes of the cache key, and the key is re-read from the metadata on the way out, so a foreign or colliding file degrades to a miss. Two things to weigh against IndexedDB. keys() has to open every entry, because the key lives inside the file, where IndexedDB answers with one getAllKeys() — so sweep(), remove() and the cache's own eviction pass cost more here as the entry count grows. Measured at 200 entries on Chromium: 162 ms against IndexedDB's 955 µs, a factor of 170, and it grows with the store. This is the backend's defining weakness, not a detail. And it is missing entirely on engines that are otherwise current. Measured 2026-09-19 on WebKitGTK (Epiphany, AppleWebKit/605.1.15): navigator.storage is undefined, so there is no getDirectory on the main thread or in a worker, while the Cache API, IndexedDB and Web Storage all read and write normally on the same engine. Where OPFS does exist, the main-thread write path is still young — createWritable() is Chrome 86 and Firefox 111 but Safari 26 (September 2025) — and the read side plus the worker-only createSyncAccessHandle() go back to Safari 15.2. So always feature-detect navigator.storage?.getDirectory before choosing this backend, and never infer support from a version string: WebKitGTK reports Version/60.5, which maps to no Safari release."
     },
     {
-      "id": 326,
+      "id": 327,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Picking one at runtime",
@@ -2623,7 +2631,7 @@
       "text": "Support is not something to infer from a version string. autoStorage takes candidate factories in your order of preference, tries each one with a real write-read-list-delete, and keeps the first that survives. import io from 'double-meh'; import {autoStorage} from 'double-meh/storage/auto.js'; import {indexedDbStorage} from 'double-meh/storage/indexed-db.js'; import {cacheApiStorage} from 'double-meh/storage/cache-api.js'; import {webStorage} from 'double-meh/storage/web-storage.js'; import {memoryStorage} from 'double-meh/storage/memory.js'; io.cache.storage = autoStorage( [ () => indexedDbStorage({name: 'my-app'}), () => cacheApiStorage({name: 'my-app'}), () => webStorage({name: 'my-app'}), memoryStorage ], {onPick: (storage, index) => console.info('cache backend', index)} ); That order is a recommendation, not a rule — it is your array, so reorder it. It is also measured (Chromium 151, 2026-09-19, bench/ in this repository; median per operation): backend set 2 KB set 64 KB get 2 KB get 64 KB keys() over 200 ----------- -------- --------- -------- --------- ----------------- memory 0.9 µs 3.6 µs 0.1 µs 0.1 µs 0.7 µs web-storage 25.9 µs 1.27 ms 160 µs 4.83 ms 28.8 µs indexed-db 279 µs 408 µs 133 µs 202 µs 955 µs cache-api 664 µs 1.16 ms 368 µs 440 µs 2.40 ms opfs 1.90 ms 2.79 ms 730 µs 852 µs 162 ms IndexedDB is the fastest persistent backend on every question, which is why it leads. The Cache API is consistently two to three times behind it, which makes it the second rung rather than the first. Web Storage flips with body size: second only to memory at 2 KB and for keys(), and 24× slower than IndexedDB on a 64 KB read, because every body is base64 and every access is synchronous — so it belongs late in the list and paired with io.cache.maxEntryBytes. Do not lead with OPFS. It is last on all five questions, and keys() over 200 entries takes 162 ms against IndexedDB's 955 µs — 170× — because it opens every file to recover the key it stores inside. sweep(), remove() and the cache's own eviction pass all go through keys(). Add () => opfsStorage({name: 'my-app'}) where large bodies matter, behind the others; and note that WebKitGTK has no navigator.storage at all, so the rung is skipped there regardless. The module imports no backend of its own, so you ship only the ones you list. Why a trial write rather than a feature check. Presence is not availability. Safari's private mode has thrown on a localStorage that is plainly there; Deno ships a Cache API with no keys(), which sweep() and remove() both need; a factory can throw outright when a global is missing. The probe writes an entry under a key beginning with a tab — which no real cache key can, since those are always — then reads it, lists, and deletes it, and any failure moves to the next rung. Selection is lazy and runs once, on the first cache operation, so a page that never hits the cache never pays for it. chosen() resolves to the winner and onPick reports it, because a cache that quietly settles for memory is indistinguishable from one that is working. If nothing works it throws rather than degrading silently, so end the list with memoryStorage when you want a guaranteed rung."
     },
     {
-      "id": 327,
+      "id": 328,
       "page": "storage",
       "title": "Storage backends",
       "heading": "Writing your own",
@@ -2631,7 +2639,7 @@
       "text": "Any object with the five methods works; each may return a value or a promise: io.cache.storage = { get: key => myStore.read(key), // CacheEntry | undefined set: (key, entry) => myStore.write(key, entry), delete: key => myStore.drop(key), clear: () => myStore.reset(), keys: () => myStore.list() // string[] }; clear() finishes what it starts and rejects with an AggregateError when some entries could not be removed, so a partial wipe is visible; the built-in filesystem backend does this. Let a full store's error out of set rather than swallowing it — a QuotaExceededError, an ENOSPC, or a SQLITEFULL is recognized by the cache, which then sweeps, evicts and retries before giving up (see Cache § When the store will not take it). A backend that silently drops entries gets none of that. An entry is {status, statusText, headers, body, etag?, lastModified?, expiresAt, vary?} — headers as an array of pairs, body an ArrayBuffer, expiresAt an absolute timestamp (Infinity = never expires), and vary an optional selecting-header snapshot (see Cache § Representations and Vary) that must round-trip as stored. Keep etag / lastModified mirrored in headers (the built-in entries always are — both fields are derived from them)."
     },
     {
-      "id": 328,
+      "id": 329,
       "page": "storage",
       "title": "Storage backends",
       "heading": "See also",
@@ -2639,7 +2647,7 @@
       "text": "Cache Core API Cookbook: caching"
     },
     {
-      "id": 329,
+      "id": 330,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "Service Worker integration",
@@ -2647,7 +2655,7 @@
       "text": "The opt-in page half of double-meh's Service-Worker contract. It pairs with the double-meh-sw sibling (or any SW that speaks the same message contract): the page library keeps the semantics — inspectors, errors, options, promises — while a controlling SW amplifies with what only it can do: a cache tier shared across tabs and navigations, cross-tab wire coalescing, and bundling for pages that never heard of double-meh. Everything here is a performance adornment: with no SW present the app behaves identically. import io from 'double-meh'; import {installSW} from 'double-meh/sw.js'; installSW(io); installSW(io, options?) registers the sw transport, announces the library to a controlling SW, and maintains io.sw. Options: library (the name announced, default 'double-meh'), serviceWorker (injectable container, default navigator.serviceWorker), and helloTimeout (ms to wait for a hello reply, default 500)."
     },
     {
-      "id": 330,
+      "id": 331,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The hello handshake",
@@ -2655,7 +2663,7 @@
       "text": "When a controlling SW is detected, the module announces io:hello {library}. A contract-speaking SW answers with its contract version, its own version, and its capabilities — and marks the page as a library client: the SW passes that page's traffic through instead of bundling it itself (client-wins — the page has the context: named bundles, explicit flushes). The announce repeats on controllerchange, because a new controller starts with an empty client registry. The negotiated state lives on io.sw: io.sw.supported; // Service Workers exist in this environment io.sw.connected; // a SW answered the handshake io.sw.contract; // the contract version it answered with io.sw.version; // the SW's own version string io.sw.capabilities; // e.g. ['cache', 'coalesce', 'bundle', 'invalidate', 'version', 'transport', 'stream'] await io.sw.hello(); // re-announce manually: the state on reply, null on timeout or no SW Every connect and disconnect also emits the sw event: io.on('sw', state => console.log(state.connected ? 'SW attached' : 'SW detached')); A hello that nobody answers (no SW, a foreign SW) resolves null after helloTimeout and leaves io.sw.connected false — the app works exactly as before."
     },
     {
-      "id": 331,
+      "id": 332,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The sw message transport",
@@ -2663,7 +2671,7 @@
       "text": "{transport: 'sw'} routes a request as a message to the SW, which fetches upstream and replies with the transferred body — instead of going through the page's own fetch(). This is the transport for the prefetch/adopt class, because it owns two things interception structurally cannot: Uncontrolled pages — it reaches the SW registration before the SW controls the page (first visit included), where intercepting fetch() cannot engage yet. Navigation-surviving requests — the SW completes the fetch even if the page navigates away, and lands the result in the shared cache tier: fire on page A, adopt on page B. // prefetch: the result lands in the page cache AND the SW's shared tier await io.get('/api/dashboard', null, {transport: 'sw'}); // streamed: the worker transfers a live ReadableStream instead of buffering the whole body const body = await io.stream.get('/api/export', null, {transport: 'sw'}); Body shape follows the namespace, as everywhere else in the library. A parsed or envelope call takes the buffered default, where the worker seeds its shared tier before it replies — that ordering is what makes the prefetch survive a navigation. io.stream. instead asks the worker for a transferred ReadableStream (its stream capability in the io:hello reply says it can send one), and the tier fills from its own copy behind you. A worker that cannot transfer streams answers buffered anyway, so the call never has to check first. Relative URLs are resolved against the page before they cross the channel. A worker's base is its own script URL, so it could not resolve them on your behalf: the two bases coincide only while the page and the script sit in the same directory, and a page in a subdirectory would otherwise fetch a different resource — silently, with a 200. Constraints, by construction: request bodies do not cross the channel (writes throw FailedIO — interactive traffic belongs on the default fetch transport), abort signals and progress events do not cross either, and DevTools network attribution moves to the SW. Responses re-mint from the transferred body through the normal pipeline — decode, cache, track, and inspectors all apply."
     },
     {
-      "id": 332,
+      "id": 333,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "The shared cache tier",
@@ -2671,7 +2679,7 @@
       "text": "The SW keeps its cache in the Cache API under the name io-shared (the contract's default). Two page-side writers can feed it: io.bundle.writeThrough = true — unpacked bundle parts are written through under their real URLs, so the SW serves them to unadorned fetch() calls and to other tabs. The sw transport — the SW itself stores every GET it fetches for the page. Either writer can be armed from the , before the library has loaded. The code-forward drain runs setup before arrived, so a script that queues the flag and hands over a bundle in the same block lands every part in io-shared: const dm = (window.doubleMeh ||= {}); (dm.setup ||= []).push(io => (io.bundle.writeThrough = true)); // ...then the bundle hand-over; see code-forward for the full request A prefetch written through this way outlives the navigation that started it and is visible to every other tab, which a page-local cache cannot do. A custom name (writeThrough: 'my-cache') must match the SW's configured cache tier; prefer the default unless the SW side is reconfigured too. The page-side storage backend cacheApiStorage is a different animal — it stores decoded envelopes under synthetic keys and does not collide with the shared tier."
     },
     {
-      "id": 333,
+      "id": 334,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "Cross-tab invalidation",
@@ -2679,7 +2687,7 @@
       "text": "installChannel(io) closes the invalidation loop: invalidate /users/42 in one tab and every tab drops it — with a service worker as the hub, or with a bare BroadcastChannel('io') when there is none. import io from 'double-meh'; import {installChannel} from 'double-meh/sw.js'; installChannel(io); // this now evicts in every tab (and a controlling SW's shared tier): await io.cache.remove('https://api.example.com/users/42'); How a removal travels: String patterns propagate — an exact URL or a trailing- prefix becomes a URL-prefix invalidation on the wire. A controlling SW receives io:invalidate, evicts its shared tier, and — when connected — broadcasts io:invalidated to every tab; with no connected SW the page broadcasts directly, so the cross-tab story works in the no-SW quadrant too. Key-space RegExp and predicate removals stay local — they match stored keys, not URLs, and don't translate to the wire. So does io.cache.clear(). Incoming invalidations evict quietly — the local eviction covers all accept variants of the matched URLs and never re-broadcasts, so there are no loops. Note the receiving side treats an exact URL as a prefix: possible over-eviction is just a cache miss. io.channel reports {name, active} and close() detaches everything (restores io.cache.remove, stops listening, closes the channel). Options: name (the channel, default 'io') and serviceWorker (injectable, as in installSW). On CLIs the channel is unrefed — it never holds the process open. installChannel composes with installSW but does not require it."
     },
     {
-      "id": 334,
+      "id": 335,
       "page": "sw",
       "title": "Service Worker integration",
       "heading": "See also",
@@ -2687,7 +2695,7 @@
       "text": "cache — remove patterns and invalidation semantics. bundle — client-side bundling and writeThrough. code-forward — arming either writer from the . Events — the sw event rides the standard event surface. Cookbook: deduping & prefetch — the prefetch/adopt recipes. The fetch transport — the default transport and custom registration."
     },
     {
-      "id": 335,
+      "id": 336,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch transport",
@@ -2695,7 +2703,7 @@
       "text": "double-meh's one built-in transport wraps the platform fetch() and returns its Response unchanged. It is registered under the name fetch and installed as io.defaultTransport, so every request goes through it unless you select another. import io from 'double-meh'; // Uses the fetch transport by default — no configuration needed. const user = await io.get('https://api.example.com/users/1');"
     },
     {
-      "id": 336,
+      "id": 337,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "What it does",
@@ -2703,7 +2711,7 @@
       "text": "The transport receives a PreparedRequest ({url, method, headers, body, signal, ...}) plus the request context, and calls real fetch(request.url, init). double-meh's own method, headers, and body are always applied last, so they win over anything else; signal is set only when the request actually carries one. // Equivalent, low-level view of what the transport builds: // fetch(request.url, {method, headers, body, signal?}) const env = await io.full.get('https://api.example.com/x'); env.response; // the raw Response the transport returned"
     },
     {
-      "id": 337,
+      "id": 338,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Automatic duplex: 'half' for streams",
@@ -2711,7 +2719,7 @@
       "text": "When the request body is a ReadableStream, the transport sets duplex: 'half' on the fetch init automatically — required by the platform to stream an upload. const body = someReadableStream(); await io.put('https://api.example.com/upload', body); // transport adds duplex: 'half' because body.getReader is a function"
     },
     {
-      "id": 338,
+      "id": 339,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "The fetch option sub-bag",
@@ -2719,7 +2727,7 @@
       "text": "options.fetch is a RequestInit sub-bag: every field on it is spread into the fetch init before double-meh applies its own method/headers/body (and signal, when present). Use it to reach RequestInit knobs double-meh does not model directly. await io.get(url, data, { fetch: { credentials: 'include', mode: 'cors', redirect: 'manual', integrity: 'sha256-...', referrer: 'https://app.example.com/' } }); Because double-meh's fields are set last, method, headers, and body cannot be overridden through this bag (signal only wins when the request has one — a fetch: {signal} on a signal-less request passes through): // method stays 'GET' even though a stray method would be ignored here await io.get(url, null, {fetch: {credentials: 'include', mode: 'cors'}}); // -> fetch init: {credentials: 'include', mode: 'cors', method: 'GET', ...}"
     },
     {
-      "id": 339,
+      "id": 340,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "Custom transports",
@@ -2727,7 +2735,7 @@
       "text": "Register your own transport with io.registerTransport(name, fn) and select it per request via options.transport. A transport is (request, ctx) => Promise ; ctx.options holds the resolved options (including ctx.options.fetch). io.registerTransport('logging', (request, ctx) => { console.log(request.method, request.url); return fetch(request.url, { method: request.method, headers: request.headers, body: request.body, signal: request.signal }); }); await io.get(url, null, {transport: 'logging'}); If options.transport names no registered transport, io.defaultTransport (the fetch transport) is used."
     },
     {
-      "id": 340,
+      "id": 341,
       "page": "transports-fetch",
       "title": "The fetch transport",
       "heading": "See also",
@@ -2735,7 +2743,7 @@
       "text": "Core API Requests & options Response envelope Request keys & URLs"
     },
     {
-      "id": 341,
+      "id": 342,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "double-meh ://",
@@ -2743,7 +2751,7 @@
       "text": "[npm-img]: https://img.shields.io/npm/v/double-meh.svg [npm-url]: https://npmjs.org/package/double-meh double-meh is a modern, fetch-native HTTP I/O library for browsers and CLIs (Node, Bun, Deno) — a thin, DX-first layer over fetch(). Spend the effort on setup (inspectors, services, defaults) so that use stays trivial: const person = await io.get(url). REST correctness — conditional writes, idempotency, problem+json, content negotiation — is a per-call one-liner, not a project. The name is the :// symbol — Alex Sexton's \"walrus\", a.k.a. a \"double meh\". Why it might be for you: The method declares the return shape. io.get(url) → parsed data; io.full.get(url) → the full response envelope; io.stream.get(url) → a ReadableStream. Options tune behavior, never the return type — no resolveWithFullResponse-style flags. One envelope contract. {data, status, ok, headers, response} plus lazily-parsed validators, Link pagination, Retry-After, Server-Timing — and a thrown BadStatus carries the same shape, so error handling reads like success handling. Composable services. In-flight dedup and an app-governed cache (both on by default for GETs and QUERYs), verb-safety-aware retry, and a mock service that runs through the real pipeline — your tests need no server, and a mocked 503 really gets retried. Web-native streaming, both directions. Response streams, request streams, and {writable, readable, response} duplexes that drop straight into a stream-chain pipeline — plus parsed record iteration (JSONL / json-seq) and a reconnecting SSE client on top. Solid. Zero dependencies, ESM, bundled TypeScript typings, tested across Node, Bun, and Deno."
     },
     {
-      "id": 342,
+      "id": 343,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "Examples",
@@ -2751,7 +2759,7 @@
       "text": "The everyday path — and the envelope when you need metadata: import io from 'double-meh'; const person = await io.get('https://api.example.com/people/42'); // parsed data const {data, etag} = await io.full.get('https://api.example.com/people/42'); Everyday writes are just as terse — objects go out as JSON: const created = await io.post('https://api.example.com/people', {name: 'Ann'}); await io.put('https://api.example.com/people/42', {...person, email}); await io.patch('https://api.example.com/people/42', {email}); // JSON merge-patch et al. via as await io.del('https://api.example.com/people/42'); // io.delete / io.remove — same verb Safe writes — the library lowers intent to the correct headers and refuses unsafe retries: // conditional update: If-Match from the read above; a lost race is a 412, not a lost write await io.put('https://api.example.com/people/42', {...data, email}, {ifMatch: etag}); // or the whole read → apply → conditional PUT loop, with 412 → re-read → retry built in await io.update('https://api.example.com/people/42', person => ({...person, email})); // effectively-once POST: one Idempotency-Key minted per logical op, reused across retries await io.post('https://api.example.com/orders', order, {idempotencyKey: true, retry: true}); Failures carry the envelope — problem+json is already parsed: try { await io.get('https://api.example.com/missing'); } catch (error) { if (error instanceof io.BadStatus) console.error(error.status, error.data?.detail); } Stream a request body up and the response back down through one duplex: const {writable, readable, response} = io.stream.put('https://api.example.com/bulk', {as: 'jsonl'}); source.pipeTo(writable); // request streams up const envelope = await response; // status/headers arrive before the body drains"
     },
     {
-      "id": 343,
+      "id": 344,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "The lay of the land",
@@ -2759,7 +2767,7 @@
       "text": "Verbs: get, head, post, put, patch, delete (+ del/remove), options, query — on the callable io, mirrored under io.full (envelopes) and io.stream (streams/duplexes). A reusable options bag makes an endpoint descriptor shared across verbs. Options lower intent: ifMatch, ifNoneMatch, idempotencyKey, accept, as, decode, timeout, retry, cache, track, bust, fields/sort/expand query builders — the full reference. Services: track (dedup + adopt), cache (TTL, 304 revalidation, pattern invalidation), retry (incl. polling), mock, and the opt-in activity (counts of requests in flight and unfinished writes). Scope defaults per host with predicates, or isolate consumers entirely with io.create(). Code-forward: an inline prelude fires requests before the library loads; the library adopts them seamlessly — Concepts: code-forward. Extensible everywhere: transports, request/response inspectors (URL-scoped), data & MIME processors, lifecycle events."
     },
     {
-      "id": 344,
+      "id": 345,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "Install",
@@ -2767,7 +2775,7 @@
       "text": "npm i double-meh ESM-only. CJS consumers can require('double-meh') on Node ≥ 20.19 (require(esm)). No build step? The package ships source, so a page can serve it directly: vendor src, add a two-entry import map, and import as usual. See no-build browser pages for the recipe, what it costs, and when to bundle instead. A bundler takes the package by name; see esbuild bundles for the settings and sizes."
     },
     {
-      "id": 345,
+      "id": 346,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "Documentation",
@@ -2775,7 +2783,7 @@
       "text": "The canonical documentation lives in the project wiki — guides, concepts, cookbooks, and the per-module reference, with ranked search. Migrating from heya/io / heya/io-node? double-meh is their fetch-native successor — the feature parity map is in the wiki: Heya-io parity."
     },
     {
-      "id": 346,
+      "id": 347,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "Release history",
@@ -2783,7 +2791,7 @@
       "text": "1.3.2 A refused request keeps the server's message under a forced decode: an error answer decodes by its Content-Type. 1.3.1 io.adopt runs the whole pipeline, so inspectors, services, and events see a handed-over response, and a QUERY's Content-Type is part of its cache key. 1.3.0 The browser cache now persists by default (IndexedDB first, a behavior change: clear it on sign-out), io.query sends RFC 10008 QUERY reads that cache and bundle, and io.job follows a long-running server job to its results. 1.2.0 Streamed bodies over the sw transport, a malformed SSE retry: no longer storms reconnects, and {transport: 'sw'} resolves relative URLs against the page. 1.1.1 io.paginate no longer loops forever when a server's offset fails to advance. 1.1.0 Streamed bundles: io.bundle.streaming resolves each waiter as its part arrives. 1.0.0 The initial release. See the release notes for the long-form history."
     },
     {
-      "id": 347,
+      "id": 348,
       "page": "../blob/main/README.md",
       "title": "double-meh ://",
       "heading": "License",
