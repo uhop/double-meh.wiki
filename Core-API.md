@@ -81,6 +81,8 @@ await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 - **Services:** [cache](services-cache), [track](services-track), [retry](services-retry),
   [mock](services-mock) — each with `.attach()` / `.detach()` and per-request options (cache and
   track are **on by default for GETs**; pass `cache: false` / `track: false` to opt out).
+  [Activity](services-activity) is opt-in: it counts the requests in flight and the unfinished
+  writes.
 - **Inspectors:** `io.inspect.request(fn, match?)` and `io.inspect.response(fn, match?)` rewrite
   requests / envelopes; `match` scopes the inspector to matching request URLs — a URL prefix
   string, a `RegExp`, or a predicate `(url) => boolean`. The registries (`io.requestInspectors`,
@@ -101,8 +103,8 @@ await io.put(endpoint, body, {ifMatch: tag}); // reuse it for a conditional PUT
 (see [events](events)). The library emits: `'request' (request, ctx)` when a network run starts,
 `'success' (envelope, ctx)`, `'failure' (error, ctx)`, `'retry' ({attempt, response, error}, ctx)`
 per retry attempt, and `'ready'` after the [code-forward](Concepts%3A-code-forward) drain.
-`io.inFlight` counts active network runs. Note: a cache hit still runs the pipeline, so it emits
-`request`/`success`.
+`io.inFlight` counts active runs, and a run has left the count when its `'success'` or `'failure'`
+fires. Note: a cache hit still runs the pipeline, so it emits `request`/`success`.
 
 ## Instances
 

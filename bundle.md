@@ -160,7 +160,7 @@ later request is served from it.
 
 GET, and `QUERY` as described in [QUERY parts](#query-parts); streaming (`io.stream`, records, SSE) and `bust` requests never bundle; a custom `transport` opts out. Identical in-flight GETs collapse into a single part (track-key dedup), and cache hits never enter a window at all — only true misses ride the bundle. Per-request `bundle: false` exempts a request (the bundle's own PUT uses it internally).
 
-Everything composes: auth inspectors enrich the bundle PUT like any request, `io.inFlight`/events count _logical_ requests, a failed PUT rejects every waiter with a `FailedIO` (cause attached), a bundler-side per-part failure (`synthetic: true`) becomes that caller's `FailedIO` (except a synthetic 405 on a `QUERY` part, which sends the request on its own), and a genuine upstream 4xx/5xx part throws the usual `BadStatus` with the parsed body.
+Everything composes: auth inspectors enrich the bundle PUT like any request, `io.inFlight` and the events count each bundled request and the bundle PUT beside them (the [activity](services-activity) service counts that PUT as a read), a failed PUT rejects every waiter with a `FailedIO` (cause attached), a bundler-side per-part failure (`synthetic: true`) becomes that caller's `FailedIO` (except a synthetic 405 on a `QUERY` part, which sends the request on its own), and a genuine upstream 4xx/5xx part throws the usual `BadStatus` with the parsed body.
 
 ## Streaming
 

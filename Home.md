@@ -69,6 +69,7 @@ The name is the `://` symbol — Alex Sexton's "walrus", a.k.a. a "double meh".
 - [retry](services-retry) — verb-aware retries and polling
 - [mock](services-mock) — intercept without a server
 - [bundle](bundle) — transparent request bundling
+- [activity](services-activity) — opt-in counts of requests in flight and unfinished writes
 
 **Modules**
 

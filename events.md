@@ -50,12 +50,14 @@ Every run reports itself:
 
 A cache hit still runs the pipeline, so it emits `'request'` and `'success'` like a network call, and so does a response handed over through `io.adopt`. Deduplicated followers of a tracked GET share the leader's single run — one `'request'`/`'success'` pair, not one per caller.
 
-`io.inFlight` counts the currently active runs — handy for a global spinner:
+`io.inFlight` counts the active runs. A run has left the count when its `'success'` or `'failure'` fires, so a global spinner can read the count in each event:
 
 ```js
 const spin = () => showSpinner(io.inFlight > 0);
 io.on('request', spin).on('success', spin).on('failure', spin);
 ```
+
+To follow the unfinished writes too, use the [activity](services-activity) service.
 
 ## The `'ready'` event
 
@@ -82,6 +84,7 @@ io.emit('auth:expired');
 ## See also
 
 - [Core API](Core-API)
+- [Activity](services-activity)
 - [Retry](services-retry)
 - [Helpers](helpers)
 - [Code forwarding](Concepts%3A-code-forward)

@@ -30,6 +30,7 @@
 - [retry](services-retry)
 - [mock](services-mock)
 - [bundle](bundle)
+- [activity](services-activity)
 
 **Modules**
 
