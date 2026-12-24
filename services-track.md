@@ -39,6 +39,8 @@ const b = io.get('/report'); // deduped onto the same request
 mine.abort(); // a rejects; b still resolves with the response
 ```
 
+A request that never answers would hold every call that shares it. To end it, set [`io.readTimeout`](Requests-and-options#end-a-request-that-goes-silent): the calls that share the request fail, and the next call starts afresh.
+
 ## Skips streaming and custom decodes
 
 `stream: true` requests are never deduped — each streaming caller gets its own response and body. A request with a `decode` override is not deduped either: the shared envelope is decoded once, with the leader's settings, so a custom decode must stay private. (The [cache](services-cache) is unaffected — it stores bytes, and every reader decodes its own copy.)

@@ -100,7 +100,7 @@ await io.get('https://api.example.com/slow', null, {
 io.retry.attemptTimeout = 5_000;
 ```
 
-Pick the attempt limit above the slowest answer you accept, then make the call's `timeout` long enough for one more attempt after a full-length stall. The limit ends when the response arrives, so the body can take as long as it needs. For details, see [Retry](services-retry#limit-each-attempt).
+Pick the attempt limit above the slowest answer you accept, then make the call's `timeout` long enough for one more attempt after a full-length stall. The limit ends when the response arrives, so the body can take as long as it needs. For details, see [Retry](services-retry#limit-each-attempt). To end a request that goes silent at any point, see [`readTimeout`](Requests-and-options#end-a-request-that-goes-silent).
 
 ## See also
 

@@ -128,18 +128,56 @@ const live = await io.get(url, null, {cache: false, track: false}); // bypass bo
 
 ## Transport & fetch
 
-| Option      | Meaning                                                                                                                                                                                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `signal`    | an `AbortSignal` to cancel the request. Aborts surface as the platform `AbortError` — never wrapped, never retried.                                                                                                                                                                   |
-| `timeout`   | milliseconds; on expiry the request rejects with `TimedOut` (composed with your `signal` via `AbortSignal.any`). It caps the whole call, retries included; for a limit on each attempt, see [`attemptTimeout`](services-retry#limit-each-attempt). See [Response envelope](envelope). |
-| `transport` | name of a registered transport (default: `fetch`).                                                                                                                                                                                                                                    |
-| `fetch`     | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](transports-fetch).                |
+| Option        | Meaning                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signal`      | an `AbortSignal` to cancel the request. Aborts surface as the platform `AbortError` — never wrapped, never retried.                                                                                                                                                                   |
+| `timeout`     | milliseconds; on expiry the request rejects with `TimedOut` (composed with your `signal` via `AbortSignal.any`). It caps the whole call, retries included; for a limit on each attempt, see [`attemptTimeout`](services-retry#limit-each-attempt). See [Response envelope](envelope). |
+| `readTimeout` | milliseconds each attempt may go on with nothing received; `0` is no limit. Overrides `io.readTimeout`. See [End a request that goes silent](#end-a-request-that-goes-silent).                                                                                                        |
+| `transport`   | name of a registered transport (default: `fetch`).                                                                                                                                                                                                                                    |
+| `fetch`       | a `RequestInit` sub-bag spread into the underlying `fetch()` — `{fetch: {credentials: 'include', mode: 'cors', redirect: 'manual', integrity, referrer, …}}`. double-meh's own `method`/`headers`/`body`/`signal` always win. See [fetch transport](transports-fetch).                |
 
 ```js
 const controller = new AbortController();
 const promise = io.get(url, null, {signal: controller.signal, timeout: 5000});
 // your abort surfaces as AbortError; the 5s expiry as io.TimedOut — whichever comes first
 ```
+
+### End a request that goes silent
+
+A connection can die without closing. A browser can wait on it for many minutes, and since identical reads share one request, every later call of the same URL waits with the first. To end such a request, set a limit on silence:
+
+```js
+io.readTimeout = 60_000; // off (0) by default
+```
+
+The limit restarts when the response arrives and at each part of its body, so a slow download that keeps arriving runs to its end. When nothing is received for that long:
+
+- The request is aborted, and every call that shares it rejects with `TimedOut`.
+- The next call of that URL sends a request of its own.
+- With [`retry`](services-retry), an attempt that got no response is sent again. The waits between attempts don't count as silence.
+
+A number covers the calls that read: `GET`, `HEAD`, `OPTIONS`, and `QUERY`. A write that times out might still have reached the server, so a write has no limit unless it names one. If your server takes a `POST` that only reads, use a function. It receives the prepared request and returns the limit:
+
+```js
+io.readTimeout = ({method, url}) =>
+  method === 'GET' || new URL(url).pathname === '/search' ? 60_000 : 0;
+```
+
+To set the limit for one call, a write included, pass the option:
+
+```js
+await io.get('/report', null, {readTimeout: 120_000}); // a slow report
+await io.get('/feed', null, {readTimeout: 0}); // no limit
+```
+
+Choose a limit above the longest silence that your server keeps on purpose, for example while it computes a report. A [bundled](bundle) read waits for its bundle, so allow for the slowest part.
+
+- Streams have no limit by default, because a stream can be quiet for good reason. For an event stream whose server sends a comment every 15 seconds, pass `readTimeout: 45_000` to [`io.sse`](sse), and it reconnects after a silence.
+- The limit counts while a read waits for the server. Your code can take its time with a stream.
+- A response handed over through [code-forward](Concepts%3A-code-forward) is held to the limit from its adoption. The calls end, but `double-meh` can't abort the page's own `fetch` before it answers.
+- Calls that share a request share the limit of the first one.
+- `io.defaults({readTimeout})` counts as the option of each call that it matches, so it covers writes and streams too.
+- If you read the body of a `Response` yourself (`decode: 'response'`), Chromium reports a silence as `TypeError: Failed to fetch`.
 
 ## Custom data
 

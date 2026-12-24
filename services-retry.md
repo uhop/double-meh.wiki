@@ -80,6 +80,8 @@ Each attempt runs on a signal of its own, your signal and the attempt's combined
 
 The limit covers the wait for the response. Once an attempt answers, its limit is off, so a slow body runs to its end. The `timeout` option still caps the whole call, including the waits between attempts, so size the two together: a retry after a full-length stall needs a call `timeout` longer than two attempt limits.
 
+To end a body that goes silent halfway too, use [`readTimeout`](Requests-and-options#end-a-request-that-goes-silent), which limits silence and works without retry.
+
 The limit is off by default. Set `io.retry.attemptTimeout` to apply one to every retried request, including `retry: true`. It applies only where retry applies: a bare `POST`, `retry: false`, or a request without `retry` runs without one.
 
 ## Retried DELETE 404 becomes 204
