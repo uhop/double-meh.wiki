@@ -37,6 +37,23 @@ verbs — `io.stream.put/post/patch` — are the request/response duplexes below
 [track](services-track) and [cache](services-cache) stand down for streamed responses (a stream is
 single-consumer).
 
+### When the server refuses
+
+A streamed call that gets a non-2xx throws a [`BadStatus`](envelope), as any call does, and `error.data` and `error.problem` carry the reason that the server gave:
+
+```js
+try {
+  const body = await io.stream.get('/report');
+  await body.pipeTo(destination);
+} catch (error) {
+  if (error instanceof io.BadStatus) console.error(error.status, error.problem?.detail);
+}
+```
+
+To get the reason, the call reads the body of the refusal: up to 1 MiB, for up to 10 seconds. It cancels the rest. If the body was cut, `error.data` is the text that came, unparsed. [`io.records`](records), [`io.sse`](sse), and the duplexes in the next sections do the same.
+
+To get the body of a refusal as a stream, pass `{ignoreBadStatus: true}` and check the status yourself.
+
 ## Request streaming
 
 Pass a Web `ReadableStream` (or `Blob` / `File` / `FormData`) as the body and it streams up — the
@@ -67,8 +84,9 @@ const up = io.stream.put('https://example.com/data', {as: 'ndjson'});
 ```
 
 - **No `data` arg** — the body arrives through the pipe, so the 2nd positional is `options`.
-- **Non-2xx errors `up.readable`** and rejects `up.response`; pass `{ignoreBadStatus: true}` to stream
-  the error-response body through instead.
+- **Non-2xx errors `up.readable`** and rejects `up.response` with a `BadStatus` that
+  [carries the reason](#when-the-server-refuses); pass `{ignoreBadStatus: true}` to stream the
+  error-response body through instead.
 - Response streaming is intrinsic — a duplex never takes `{stream: true}`.
 - There is no read-verb duplex (GET has no body to stream — use `io.stream.get`).
 

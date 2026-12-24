@@ -98,7 +98,8 @@ const pipe = chain([
 ```
 
 A non-2xx from `io.stream.put` errors the readable (so it propagates down the pipe); keep a
-reference to the duplex and await its `.response` for status/headers, or pass
+reference to the duplex and await its `.response`, which rejects with a `BadStatus` that carries the
+status and [the server's reason](Concepts%3A-streaming#when-the-server-refuses), or pass
 `{ignoreBadStatus: true}` to stream the error body through.
 
 ## See also

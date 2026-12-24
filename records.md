@@ -33,7 +33,8 @@ so the response is never tracked or cached.
 
 - A **non-2xx** reads the streamed error body first and throws a
   [`BadStatus`](envelope) whose `data` is the parsed body (`problem+json` friendly) — you never
-  receive an error carrying an unread stream.
+  receive an error carrying an unread stream. The read has
+  [limits](Concepts%3A-streaming#when-the-server-refuses).
 - A **malformed record** throws a `FailedIO` with the `SyntaxError` on `.cause`; records before it
   are delivered normally.
 

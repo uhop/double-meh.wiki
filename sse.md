@@ -45,7 +45,8 @@ A dropped connection reconnects automatically, EventSource-style:
 
 ## Errors
 
-- A **non-2xx** is fatal: the streamed error body is read and a [`BadStatus`](envelope) with the
+- A **non-2xx** is fatal: the streamed error body is read, within
+  [limits](Concepts%3A-streaming#when-the-server-refuses), and a [`BadStatus`](envelope) with the
   parsed `data` is thrown.
 - A response whose content type isn't `text/event-stream` is fatal (`FailedIO`) — it usually means
   the endpoint isn't an SSE endpoint at all.
