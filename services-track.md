@@ -100,6 +100,8 @@ const data = await io.get('https://example.com/me'); // no network — uses the 
 
 ## Find a hand-over that no call took
 
+> Version 1.3.2 and earlier don't have `io.track.untaken()`.
+
 A hand-over helps only when a later call has the same [key](key). When the two differ, for example in the query string, the page still works, but it sends the request twice. `io.track.untaken()` returns the keys of the hand-overs that no call has taken, so a test of the page can find the difference:
 
 ```js

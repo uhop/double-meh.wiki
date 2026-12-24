@@ -50,9 +50,10 @@ serialization is not stable — a stream, a `Blob`, `FormData` — contributes n
 request is neither deduped nor cached, rather than sharing a key that ignores its body.
 
 The media type is part of the query too (RFC 10008 §2.7), so a `Content-Type` you name, in
-`headers` or through `as`, enters the hash. The type a body is sent with anyway adds nothing: JSON
-for an object or an array, none for a string or `URLSearchParams`, which `fetch` types itself. An
-untyped key is therefore unchanged, and so is one that names `application/json` for an object:
+`headers` or through `as`, enters the hash. When you name none, a string takes the type that `fetch`
+gives it, `text/plain;charset=UTF-8`, so `'{"q":"a"}'` and `{q: 'a'}` are two identities. The type of
+an object or an array, JSON, adds nothing to the hash, named or not, and an untyped
+`URLSearchParams` adds nothing either:
 
 ```js
 io.makeKey({method: 'QUERY', url: 'https://api.example.com/x', data: {q: 'a'}});

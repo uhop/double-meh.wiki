@@ -39,6 +39,8 @@ single-consumer).
 
 ### When the server refuses
 
+> In version 1.3.2 and earlier, `error.data` is a cancelled stream, and `error.problem` is `undefined`.
+
 A streamed call that gets a non-2xx throws a [`BadStatus`](envelope), as any call does, and `error.data` and `error.problem` carry the reason that the server gave:
 
 ```js

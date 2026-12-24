@@ -144,6 +144,8 @@ const promise = io.get(url, null, {signal: controller.signal, timeout: 5000});
 
 ### End a request that goes silent
 
+> Version 1.3.2 and earlier ignore this setting.
+
 A connection can die without closing. A browser can wait on it for many minutes, and since identical reads share one request, every later call of the same URL waits with the first. To end such a request, set a limit on silence:
 
 ```js

@@ -2,6 +2,8 @@
 
 `io.activity` counts the requests in flight and the writes that have not finished. Use it to show a spinner while a page waits, and to warn a person who leaves while a write runs. The main entry does not install it, so install it yourself.
 
+> Version 1.3.2 and earlier don't have this module.
+
 ```js
 import io from 'double-meh';
 import {installActivity} from 'double-meh/services/activity.js';
