@@ -1,6 +1,6 @@
 # Cookbook: esbuild bundles
 
-double-meh ships ES modules and has no build of its own, so a bundler reads its source directly. This page shows the esbuild settings, what ends up in the bundle, and what it weighs. `tests/cli/test-esbuild.js` checks the settings and the module lists on every test run. The sizes were measured with esbuild 0.28.2 on the 2026-11-28 source, gzip at level 9 and brotli at its default quality.
+double-meh ships ES modules and has no build of its own, so a bundler reads its source directly. This page shows the esbuild settings, what ends up in the bundle, and what it weighs. `tests/cli/test-esbuild.js` checks the settings and the module lists on every test run. The sizes were measured on double-meh 1.4.0 with esbuild 0.28.2, gzip at level 9 and brotli at its default quality.
 
 ## Install
 
@@ -43,7 +43,7 @@ The bundle loads no other file at run time, and esbuild prints no warnings for i
 
 ## Import only what the page uses
 
-The default export assembles every service, because one import has to give you everything. A page that needs less imports the pieces, and the bundle keeps only those. This one sends requests over `fetch` with retries, and leaves out the cache, track, mock, and bundle services:
+The default export assembles the services that most applications use, because one import has to be enough for them. A page that needs less imports the pieces, and the bundle keeps only those. This one sends requests over `fetch` with retries, and leaves out the cache, track, mock, and bundle services:
 
 ```js
 import {createIO} from 'double-meh/io.js';
@@ -59,14 +59,14 @@ io.retry.attach();
 
 Each entry bundled alone, in bytes:
 
-| Entry                                 | Modules | Raw    | gzip   | brotli |
-| ------------------------------------- | ------- | ------ | ------ | ------ |
-| `import io from 'double-meh'`         | 21      | 96,788 | 23,761 | 20,447 |
-| The same, minified                    | 21      | 46,156 | 16,342 | 14,809 |
-| `io.js` + the fetch transport + retry | 5       | 36,061 | 9,406  | 8,368  |
-| The same, minified                    | 5       | 18,321 | 6,908  | 6,309  |
+| Entry                                 | Modules | Raw     | gzip   | brotli |
+| ------------------------------------- | ------- | ------- | ------ | ------ |
+| `import io from 'double-meh'`         | 22      | 112,806 | 28,115 | 23,917 |
+| The same, minified                    | 22      | 53,737  | 19,420 | 17,509 |
+| `io.js` + the fetch transport + retry | 6       | 42,690  | 11,163 | 9,914  |
+| The same, minified                    | 6       | 21,188  | 8,076  | 7,356  |
 
-Minifying cuts the raw bytes by about half and takes 25% to 31% off the compressed ones. For what each pass of minification saves, see [No-build browser pages](Cookbook%3A-no-build-browser-pages#cache-granularity-across-a-site).
+Minifying cuts the raw bytes by about half and takes 26% to 31% off the compressed ones. For what each pass of minification saves, see [No-build browser pages](Cookbook%3A-no-build-browser-pages#cache-granularity-across-a-site).
 
 ## Split out the storage backends
 
@@ -84,7 +84,7 @@ await esbuild.build({
 });
 ```
 
-For the full entry, minified, the page loads 42,850 bytes up front instead of 46,156, in three requests: the 39,666-byte entry chunk and two chunks it shares with the backends (2,679 and 505 bytes). The backend a browser picks arrives as one more request, 684 bytes for IndexedDB. The saving is small: 3,306 bytes before compression, against two more requests up front.
+For the full entry, minified, the page loads 50,421 bytes up front instead of 53,737, in three requests: the 47,025-byte entry chunk and two chunks it shares with the backends (2,891 and 505 bytes). The backend a browser picks arrives as one more request, 684 bytes for IndexedDB. The saving is small: 3,316 bytes before compression, against two more requests up front.
 
 ## Check a build in your tests
 

@@ -5,6 +5,78 @@ This is the long-form release history for `double-meh`. The
 memorable items per release; this page goes into the detail that doesn't fit there — internal
 changes, calibration notes, related wiki / repository changes, and credits.
 
+## 1.4.0 — 2026-12-25
+
+**`readTimeout` ends a request that goes silent.** A connection can die without closing, and since
+identical reads share one request, every later call of the same URL waited with the first.
+`io.readTimeout`, or the `readTimeout` option of one call, limits how long an attempt can go on with
+nothing received, before the response or between the parts of its body. Past the limit, the request
+is aborted, every call that shares it rejects with `TimedOut`, and the next call starts afresh. It's
+off by default. A number covers the calls that read, and a function picks the limit for each
+request. For more information, see
+[End a request that goes silent](Requests-and-options#end-a-request-that-goes-silent).
+
+**`io.activity` counts requests in flight and unfinished writes.** The new module
+`double-meh/services/activity.js` answers two questions that a page asks: whether to show a spinner,
+and whether to warn a person who leaves. `io.activity.watch(fn)` reports `pending` and `writes` at
+each change. `isWrite` corrects the count for a `POST` that only reads, and `hold`, `resume`, and
+`end` let a service of your own report a wait. The main entry doesn't install it: call
+`installActivity(io)`. For more information, see [Activity](services-activity).
+
+**A refused stream keeps the server's reason.** Up to 1.3.2, a refused `io.stream` call threw a
+`BadStatus` whose `data` was a cancelled stream. The error now carries the parsed body on `data` and
+`problem`, like the error of an ordinary call, on `io.stream.get` and the duplexes alike.
+`io.records` and `io.sse` carried it before, and now read no more of a refusal than the rest. For the
+limits, see
+[When the server refuses](Concepts%3A-streaming#when-the-server-refuses).
+
+**`io.track.untaken()` lists the hand-overs that no call took.** A key on that list means that a
+page's head script and its own call ask for different things, so a test of the page can find the
+difference. For more information, see
+[Find a hand-over that no call took](services-track#find-a-hand-over-that-no-call-took).
+
+**Hand-overs that come late, or not at all, are handled.** The `io.track.retainMs` window starts when
+the answer lands, where it started at the hand-over, so a call joins a slow answer however long it
+takes. A key that `io.track.fly` reserved counts as lost when no answer is adopted within `retainMs`: the
+next call sends the request, and every waiter gets the answer. Up to 1.3.2, a call on such a key
+waited forever when the cache kept its answer. A hand-over also survives the callers that aborted
+while they waited for it, and the next call takes it.
+
+**Fixes for calls that are aborted.**
+
+- An abort before the request was sent left an unhandled rejection, although the caller got its
+  error. Node, Bun, and Deno end the process on one. A server that passes a client's
+  disconnect to an outgoing write was open to this.
+- A call made right after the last waiter of a shared request aborted got that waiter's error. It
+  now sends a request of its own, so you can cancel a load and start it again at once.
+- In Firefox, an abort while the body was read lost the reason you gave to `abort()`.
+
+**Other fixes.** A call that opts out of tracking, for example one with a `transport` of its own, no
+longer joins a tracked request that is in flight for the same URL. An untyped string body and an
+object that serializes to the same JSON no longer share a `QUERY` key, since `fetch` sends them
+under different types.
+
+**Upgrading: some behavior changes.** One of our own tests asserted that a refused stream's body was
+cancelled, and was rewritten.
+
+- A refused stream's error arrives once its body is read, where it came with the headers. The read
+  stops at 1 MiB or 10 seconds. To get the body as a stream, pass `{ignoreBadStatus: true}`.
+- A refused `io.records` or `io.sse` call fires `'failure'`, where it fired `'success'`.
+- An error answer labeled as JSON that doesn't parse throws `BadStatus` with the text on `data`, where
+  it threw `FailedIO`.
+- `io.inFlight` no longer counts a run when its `'success'` or `'failure'` fires. A listener that
+  subtracted one must stop.
+- A cached answer to a `QUERY` with an untyped string body is fetched once more, under its new key.
+
+**Internal.** The time limits live in `src/limits.js`, a module the pipeline always loads. With
+brotli, the smallest page grows from 10,498 to 13,076 bytes (25%), and the default entry from
+34,204 to 36,838 (8%). `parsedBadStatus`, an undocumented helper in `src/records.js`, is gone.
+`npm run test:browser:all` runs the suite in Chromium, Firefox, and WebKit.
+
+**Wiki.** [No-build browser pages](Cookbook%3A-no-build-browser-pages) and
+[esbuild bundles](Cookbook%3A-esbuild-bundles) carry sizes measured on this version, and the preload
+list on the first names `limits.js`.
+
 ## 1.3.2 — 2026-12-01
 
 **A forced `decode` keeps a refusal's message.** Up to 1.3.1, a named `decode` mode read an error
