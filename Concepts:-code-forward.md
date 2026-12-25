@@ -522,7 +522,7 @@ Three rules bound the hold:
 - **One taker.** The first matching call takes the value and the entry is released. A second call
   on the same key goes to the network.
 - **Only when nobody was waiting.** If a caller was already waiting when the response arrived, it
-  is delivered and nothing is held.
+  is delivered and nothing is held. A caller that aborted before then doesn't count.
 - **`io.track.retainMs`, 60 seconds by default.** The time runs from the moment the response lands.
   An older hold is discarded at the next lookup, so a prefetch cannot answer a call made minutes
   later. Set it to `0` to turn holding off. A response still on its way has no limit: a call joins

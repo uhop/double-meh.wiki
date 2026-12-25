@@ -30,7 +30,7 @@ Tracking is GET-only, hard: `track: true` on a non-GET does nothing. Within GETs
 
 ## Cancellation is refcounted
 
-The shared request runs on the tracker's own signal, not any caller's. Aborting your `signal` detaches **only you** — your promise rejects with your `AbortError` (or `TimedOut`), while other waiters keep the request alive and get the response. The wire request aborts only when the **last** waiter leaves; a caller without a signal pins it to completion. A call made after that starts a request of its own, even in the same turn, so you can cancel a load and start it again at once.
+The shared request runs on the tracker's own signal, not any caller's. Aborting your `signal` detaches **only you** — your promise rejects with your `AbortError` (or `TimedOut`), while other waiters keep the request alive and get the response. The wire request aborts only when the **last** waiter leaves; a caller without a signal pins it to completion. A call made after that starts a request of its own, even in the same turn, so you can cancel a load and start it again at once. When the key was also handed over, by `io.adopt` or `io.track.fly`, the call waits for that answer instead.
 
 ```js
 const mine = new AbortController();
@@ -92,7 +92,7 @@ if (pending) await pending.promise;
 
 **A target can be a `Request`, a `URL`, a string, or an options object.** A `Request` contributes only its method, URL and `Accept` header, so `io.adopt(request, fetch(request))` cannot disagree with itself about the verb; the rest of a `Request` (`cache`, `mode`, `credentials`) is fetch's business and never reaches the key.
 
-**A hand-over the cache will not keep is held for a late caller.** A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded `io.track.retainMs` after it landed (60000 by default, `0` to disable). The window doesn't limit the response itself: a call joins a hand-over still on its way however long it takes. A second hand-over of the key replaces an answer still held. Holding writes nothing to storage and does not survive a navigation.
+**A hand-over the cache will not keep is held for a late caller.** A GET's durable copy is the cache, so its entry clears when the response settles; every non-GET, and any GET the cache declines or cannot take because it is detached, is held in memory instead. A non-GET has no cache, so if the response lands with nobody waiting, the entry is kept until a caller takes it — one taker, then it is released — and discarded `io.track.retainMs` after it landed (60000 by default, `0` to disable). A caller that aborted before the response landed didn't take it. The window doesn't limit the response itself: a call joins a hand-over still on its way however long it takes. A second hand-over of the key replaces an answer still held. Holding writes nothing to storage and does not survive a navigation.
 
 **Reserved keys are honored whatever the verb.** The GET-only rule in `optIn` governs _inferred_ sharing, where collapsing two `POST` calls the library happened to see together would be wrong. A key reserved by `fly` or adopted by `adopt` is an explicit claim about one request, so a later `io.post` / `io.put` / `io.query` on that exact key resolves from it. An unreserved non-GET is untouched: two concurrent `POST` calls stay two requests. The entry is consumed once — a second call on the same key goes to the network — and caching still follows HTTP, so a GET hand-over is saved and a `POST` one is only delivered.
 
@@ -116,7 +116,7 @@ io.track.untaken(); // ['GET https://example.com/me?full=1']
 
 The list covers what `io.adopt` was given and what `io.track.fly` reserved, on its way or landed, whether the cache or memory keeps the answer. A key leaves the list in one of two ways:
 
-- A call takes the hand-over. A call that streams, sets `decode`, or passes `track: false` takes none.
+- A call takes the hand-over. A call that streams, sets `decode`, passes `track: false`, or aborts before the response lands takes none.
 - `io.track.retainMs` passes after the response landed, or after `fly` when no response came. Read the list within that time.
 
 The [bundle](bundle) service hands over each part that no request asked for, so those parts are listed too.
