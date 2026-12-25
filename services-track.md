@@ -30,7 +30,7 @@ Tracking is GET-only, hard: `track: true` on a non-GET does nothing. Within GETs
 
 ## Cancellation is refcounted
 
-The shared request runs on the tracker's own signal, not any caller's. Aborting your `signal` detaches **only you** — your promise rejects with your `AbortError` (or `TimedOut`), while other waiters keep the request alive and get the response. The wire request aborts only when the **last** waiter leaves; a caller without a signal pins it to completion.
+The shared request runs on the tracker's own signal, not any caller's. Aborting your `signal` detaches **only you** — your promise rejects with your `AbortError` (or `TimedOut`), while other waiters keep the request alive and get the response. The wire request aborts only when the **last** waiter leaves; a caller without a signal pins it to completion. A call made after that starts a request of its own, even in the same turn, so you can cancel a load and start it again at once.
 
 ```js
 const mine = new AbortController();
