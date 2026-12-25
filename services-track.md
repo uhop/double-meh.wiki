@@ -70,7 +70,10 @@ These expose the in-flight registry directly:
 - `io.track.fly(target)` — get (creating if needed) the deferred for a target, and mark the key
   as flying so no request of its own fires for it. Use it when the request is already under way
   somewhere else and its response will arrive by another route; `io.adopt` is what delivers it.
-  A key reserved this way and never adopted leaves its waiters pending.
+  When nothing adopts the key within `io.track.retainMs`, its request counts as lost: the next call
+  of the key sends the request, and every waiter gets the answer. Until that call comes, the waiters
+  stay pending. With `retainMs` at `0`, a reserved GET that the cache keeps waits with no limit.
+  Version 1.3.2 and earlier leave the waiters pending for good.
 - `io.track.flyByKey(key)` — same, addressed by a raw key from `io.makeKey`.
 - `io.track.isFlying(target)` — the deferred if the key is currently in flight, else `undefined`.
 - `io.track.isFlyingByKey(key)` — same, addressed by a raw key.

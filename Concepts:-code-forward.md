@@ -246,9 +246,10 @@ that key waits on your promise instead of issuing a request of its own. The sect
 separate script already has it running, and the response will arrive by some other route.
 Reserving the key tells the library not to start its own request for it, and a later `arrived`
 delivers the response to everyone waiting. The cost is the matching obligation: a key reserved
-this way and never delivered leaves the application's call waiting indefinitely, so reserve only
-what you will deliver. For how long a reservation stays useful, see
-[How long a hand-over lasts](#how-long-a-hand-over-lasts).
+this way and never delivered leaves the application's call waiting, so reserve only what you will
+deliver. The wait ends when another call of the key comes more than `io.track.retainMs` (60 seconds)
+after the reservation: that call sends the request, and its answer goes to everyone waiting. For how
+long a delivered response is kept, see [How long a hand-over lasts](#how-long-a-hand-over-lasts).
 
 ### After the drain: three functions
 

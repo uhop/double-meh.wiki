@@ -179,7 +179,7 @@ Choose a limit above the longest silence that your server keeps on purpose, for 
 - A response handed over through [code-forward](Concepts%3A-code-forward) is held to the limit from its adoption. The calls end, but `double-meh` can't abort the page's own `fetch` before it answers.
 - Calls that share a request share the limit of the first one.
 - `io.defaults({readTimeout})` counts as the option of each call that it matches, so it covers writes and streams too.
-- If you read the body of a `Response` yourself (`decode: 'response'`), Chromium reports a silence as `TypeError: Failed to fetch`.
+- If you read the body of a `Response` yourself (`decode: 'response'`), the browser can report a silence with an error of its own: Chromium as `TypeError: Failed to fetch`, and Firefox as an `AbortError`.
 
 ## Custom data
 
